@@ -41,3 +41,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+public/video/tianshan/1.mp4
+
+public/video/tianshan/1.mp4
