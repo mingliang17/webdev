@@ -1,31 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState, useEffect, useRef, useId, useCallback } from "react";
-// =============================================================================
-// DESIGN TOKENS
-// =============================================================================
-const C = {
-  paper: "#F6F0E8",
-  paperDeep: "#EDE3D6",
-  paperLight: "#FBF7F1",
-  ink: "#231A14",
-  inkSoft: "rgba(35,26,20,0.72)",
-  inkFaint: "rgba(35,26,20,0.42)",
-  line: "rgba(35,26,20,0.10)",
-  lineSoft: "rgba(35,26,20,0.06)",
-  accent: "#521e26ff",
-  accentDeep: "#41151cff",
-  accentSoft: "#F4A3B0",
-  sage: "#5B7B5E",
-  sageDeep: "#3D5A40",
-  sageLight: "#A8C4AA",
-  gold: "#B8863B",
-  goldLight: "#E8C98A",
-  earth: "#8B6F5C",
-  purple: "#e8d6e9ff"
-};
-const PAGE_MAX_WIDTH = "max-w-[1280px]";
-const PAGE_GUTTER = "px-6 sm:px-8 lg:px-12";
+import { useState, useEffect, useRef, useId, useCallback, type CSSProperties, type ReactNode } from "react";
+
+const CONTAINER = "max-w-[1280px] mx-auto px-6 sm:px-8 lg:px-12";
+
 // =============================================================================
 // INLINE SVG ICONS
 // =============================================================================
@@ -49,10 +27,7 @@ function BeanIcon({ className = "w-4 h-4" }: { className?: string }) {
 // =============================================================================
 // PRIMITIVES
 // =============================================================================
-function Multiline({ text, className = "" }: { text: string; className?: string }) {
-  return <span className={`whitespace-pre-line ${className}`}>{text}</span>;
-}
-function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Eyebrow({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.24em] uppercase text-[#231A14]/45 ${className}`}>
       <span className="h-px w-4 bg-current opacity-40" />
@@ -60,15 +35,8 @@ function Eyebrow({ children, className = "" }: { children: React.ReactNode; clas
     </span>
   );
 }
-function Pill({
-  children,
-  tone = "solid",
-  className = "",
-}: {
-  children: React.ReactNode;
-  tone?: "solid" | "ghost" | "sage";
-  className?: string;
-}) {
+type PillTone = "solid" | "ghost" | "sage";
+function Pill({ children, tone = "solid" }: { children: ReactNode; tone?: PillTone }) {
   const base =
     "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[10px] font-mono tracking-[0.16em] uppercase font-medium";
   const styles =
@@ -77,7 +45,7 @@ function Pill({
       : tone === "sage"
         ? "bg-[#5B7B5E]/10 text-[#3D5A40] ring-1 ring-[#5B7B5E]/20"
         : "border border-[#231A14]/15 text-[#231A14]/60 bg-white/40";
-  return <span className={`${base} ${styles} ${className}`}>{children}</span>;
+  return <span className={`${base} ${styles}`}>{children}</span>;
 }
 function Rule({ className = "" }: { className?: string }) {
   return (
@@ -103,53 +71,30 @@ type FloatItem = {
   drift: number;
   kind: "bean" | "leaf" | "orb";
 };
+/** [base, random span] ranges for each kind of floating item. */
+const FIELD = [
+  { kind: "bean", idBase: 0, count: 12, size: [14, 26], opacity: [0.06, 0.06], duration: [16, 16], delay: -24, drift: [4, 8], spin: true },
+  { kind: "leaf", idBase: 100, count: 8, size: [20, 36], opacity: [0.04, 0.05], duration: [20, 18], delay: -30, drift: [6, 10], spin: true },
+  { kind: "orb", idBase: 200, count: 4, size: [120, 200], opacity: [0.025, 0.02], duration: [24, 20], delay: -40, drift: [3, 5], spin: false },
+] as const;
+const range = ([base, span]: readonly [number, number]) => base + Math.random() * span;
+const makeFloatItems = (): FloatItem[] =>
+  FIELD.flatMap((f) =>
+    Array.from({ length: f.count }, (_, i) => ({
+      id: f.idBase + i,
+      top: Math.random() * 100,
+      left: Math.random() * 100,
+      size: range(f.size),
+      rotate: f.spin ? Math.random() * 360 : 0,
+      opacity: range(f.opacity),
+      duration: range(f.duration),
+      delay: Math.random() * f.delay,
+      drift: range(f.drift),
+      kind: f.kind,
+    })),
+  );
 function AmbientField() {
-  const [items] = useState<FloatItem[]>(() => {
-    const arr: FloatItem[] = [];
-    for (let i = 0; i < 12; i++) {
-      arr.push({
-        id: i,
-        top: Math.random() * 100,
-        left: Math.random() * 100,
-        size: 14 + Math.random() * 26,
-        rotate: Math.random() * 360,
-        opacity: 0.06 + Math.random() * 0.06,
-        duration: 16 + Math.random() * 16,
-        delay: Math.random() * -24,
-        drift: 4 + Math.random() * 8,
-        kind: "bean",
-      });
-    }
-    for (let i = 0; i < 8; i++) {
-      arr.push({
-        id: 100 + i,
-        top: Math.random() * 100,
-        left: Math.random() * 100,
-        size: 20 + Math.random() * 36,
-        rotate: Math.random() * 360,
-        opacity: 0.04 + Math.random() * 0.05,
-        duration: 20 + Math.random() * 18,
-        delay: Math.random() * -30,
-        drift: 6 + Math.random() * 10,
-        kind: "leaf",
-      });
-    }
-    for (let i = 0; i < 4; i++) {
-      arr.push({
-        id: 200 + i,
-        top: Math.random() * 100,
-        left: Math.random() * 100,
-        size: 120 + Math.random() * 200,
-        rotate: 0,
-        opacity: 0.025 + Math.random() * 0.02,
-        duration: 24 + Math.random() * 20,
-        delay: Math.random() * -40,
-        drift: 3 + Math.random() * 5,
-        kind: "orb",
-      });
-    }
-    return arr;
-  });
+  const [items] = useState(makeFloatItems);
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(91,123,94,0.07)_0%,transparent_50%)]" />
@@ -170,7 +115,7 @@ function AmbientField() {
             animationDelay: `${b.delay}s`,
             "--drift": `${b.drift}vh`,
             "--rot": `${b.rotate}deg`,
-          } as React.CSSProperties}
+          } as CSSProperties}
         >
           {b.kind === "bean" && <BeanGlyph />}
           {b.kind === "leaf" && <LeafGlyph />}
@@ -214,27 +159,16 @@ function LeafGlyph() {
 // =============================================================================
 // IMAGE CARD + PAIR
 // =============================================================================
-function ImageCard({
-  src,
-  alt,
-  label,
-  className = "",
-  imgClassName = "",
-  aspect = "aspect-[4/5]",
-  priority = false,
-}: {
+type ImageSpec = {
   src: string;
   alt: string;
-  label?: string;
-  className?: string;
+  label: string;
   imgClassName?: string;
-  aspect?: string;
   priority?: boolean;
-}) {
+};
+function ImageCard({ src, alt, label, imgClassName = "", priority = false }: ImageSpec) {
   return (
-    <figure
-      className={`group relative rounded-[1.75rem] overflow-hidden shadow-[0_20px_60px_-24px_rgba(35,26,20,0.45)] ring-1 ring-black/[0.04] bg-[#EDE3D6] ${aspect} ${className}`}
-    >
+    <figure className="group relative rounded-[1.75rem] overflow-hidden shadow-[0_20px_60px_-24px_rgba(35,26,20,0.45)] ring-1 ring-black/[0.04] bg-[#EDE3D6] aspect-[4/5]">
       <img
         src={src}
         alt={alt}
@@ -243,28 +177,22 @@ function ImageCard({
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#231A14]/60 via-transparent to-transparent opacity-80" />
       <div className="pointer-events-none absolute inset-0 rounded-[1.75rem] ring-1 ring-inset ring-white/10" />
-      {label && (
-        <figcaption className="absolute left-4 bottom-4 flex items-center gap-2 font-mono text-[9.5px] tracking-[0.22em] uppercase text-[#FBF7F1]/90">
-          <span className="h-1 w-1 rounded-full bg-[#E8536B] shadow-[0_0_8px_rgba(232,83,107,0.8)]" />
-          {label}
-        </figcaption>
-      )}
+      <figcaption className="absolute left-4 bottom-4 flex items-center gap-2 font-mono text-[9.5px] tracking-[0.22em] uppercase text-[#FBF7F1]/90">
+        <span className="h-1 w-1 rounded-full bg-[#E8536B] shadow-[0_0_8px_rgba(232,83,107,0.8)]" />
+        {label}
+      </figcaption>
     </figure>
   );
 }
-function ImagePair({
-  first,
-  second,
-  firstUp = true,
-}: {
-  first: React.ReactNode;
-  second: React.ReactNode;
-  firstUp?: boolean;
-}) {
+function ImagePair({ images: [first, second] }: { images: [ImageSpec, ImageSpec] }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 items-start">
-      <div className={firstUp ? "-mt-6 sm:-mt-10" : "mt-10 sm:mt-16"}>{first}</div>
-      <div className={firstUp ? "mt-10 sm:mt-16" : "-mt-6 sm:-mt-10"}>{second}</div>
+      <div className="-mt-6 sm:-mt-10">
+        <ImageCard {...first} />
+      </div>
+      <div className="mt-10 sm:mt-16">
+        <ImageCard {...second} />
+      </div>
     </div>
   );
 }
@@ -273,12 +201,12 @@ function ImagePair({
 // =============================================================================
 function AddToCartControl({
   label,
-  price = 61,
+  price,
   onAddToCart,
 }: {
   label: string;
-  price?: number;
-  onAddToCart?: (qty: number) => void;
+  price: number;
+  onAddToCart: (qty: number) => void;
 }) {
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -286,7 +214,7 @@ function AddToCartControl({
   const increment = () => setQty((q) => q + 1);
   const handleAdd = () => {
     if (qty <= 0) return;
-    onAddToCart?.(qty);
+    onAddToCart(qty);
     setAdded(true);
     setTimeout(() => setAdded(false), 1600);
     setQty(1);
@@ -372,20 +300,17 @@ function CartButton({ count = 0 }: { count?: number }) {
 // =============================================================================
 function ProductLayout({
   index,
-  imagesSide,
   images,
   text,
 }: {
   index: string;
-  imagesSide: "left" | "right";
-  images: React.ReactNode;
-  text: React.ReactNode;
+  images: ReactNode;
+  text: ReactNode;
 }) {
-  const imagesOnLeft = imagesSide === "left";
   const headingId = useId();
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center" aria-labelledby={headingId}>
-      <div className={`lg:col-span-6 relative ${imagesOnLeft ? "order-1" : "lg:order-2"}`}>
+      <div className="lg:col-span-6 relative lg:order-2">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -top-10 -left-3 font-display font-black text-[clamp(80px,12vw,180px)] leading-none text-[#231A14]/[0.035] select-none tracking-tighter"
@@ -395,12 +320,7 @@ function ProductLayout({
         <div className="pointer-events-none absolute -inset-8 -z-10 rounded-[3rem] bg-gradient-to-br from-[#5B7B5E]/[0.06] via-transparent to-[#E8536B]/[0.06] blur-2xl" />
         {images}
       </div>
-      <div
-        className={`lg:col-span-5 flex flex-col space-y-6 ${imagesOnLeft
-          ? "order-2 lg:justify-self-end text-left lg:text-right lg:items-end"
-          : "lg:order-1 lg:justify-self-start text-left"
-          }`}
-      >
+      <div className="lg:col-span-5 flex flex-col space-y-6 lg:order-1 lg:justify-self-start text-left">
         <span id={headingId} className="sr-only">Product {index}</span>
         {text}
       </div>
@@ -408,37 +328,171 @@ function ProductLayout({
   );
 }
 // =============================================================================
+// PRODUCTS
+// =============================================================================
+/** Accent classes, written out in full so Tailwind can find them. */
+const SAGE = { zh: "text-[#5B7B5E]", price: "text-[#231A14]", dot: "bg-[#5B7B5E]", quote: "border-[#5B7B5E]/30" };
+const GOLD = { zh: "text-[#B8863B]", price: "text-[#B8863B]", dot: "bg-[#B8863B]", quote: "border-[#B8863B]/30" };
+
+const detailLabel = "font-semibold text-[#231A14]";
+
+type Product = {
+  index: string;
+  heading: "h1" | "h2";
+  images: [ImageSpec, ImageSpec];
+  series: string;
+  pill: { tone: PillTone; label: string };
+  name: string;
+  zh: string;
+  tone: typeof SAGE;
+  price: number;
+  details: { label: string; value: ReactNode }[];
+  blurb: string;
+};
+
+const saturate = "filter saturate-[1.15]";
+const GOJI_PACK = "30 packages/box (2.5g/package)";
+
+const GOJI_COFFEE: Product = {
+  index: "01",
+  heading: "h1",
+  images: [
+    { src: "/images/ehealthy/goji_coffee/1.png", alt: "Goji Garden Coffee front", label: "Hero · 01", priority: true },
+    { src: "/images/ehealthy/goji_coffee/2.jpg", alt: "Goji Garden Coffee detail", label: "Detail · 02", imgClassName: saturate },
+  ],
+  series: "Goji Garden",
+  pill: { tone: "solid", label: "Bestseller" },
+  name: "Goji Garden Coffee",
+  zh: "枸杞花园咖啡",
+  tone: SAGE,
+  price: 61,
+  details: [
+    { label: "Ingredients:", value: "European Coffee Beans, Black Goji Berry" },
+    { label: "Product Details:", value: GOJI_PACK },
+    { label: "Caffeine content:", value: <span className="font-mono text-[#231A14]">69mg</span> },
+  ],
+  blurb:
+    "Crafted from just two natural ingredients — premium coffee beans and black goji berries. Every sachet is full of irresistible goodness.",
+};
+
+const GOJI_DECAF: Product = {
+  index: "02",
+  heading: "h2",
+  images: [
+    { src: "/images/ehealthy/goji_coffee/3.jpeg", alt: "Goji Decaf front", label: "Hero · 01" },
+    { src: "/images/ehealthy/goji_coffee/4.jpeg", alt: "Goji Decaf detail", label: "Detail · 02", imgClassName: saturate },
+  ],
+  series: "Goji Garden",
+  pill: { tone: "sage", label: "Decaf" },
+  name: "Goji Garden Decaffeinated",
+  zh: "低因枸杞花园咖啡",
+  tone: SAGE,
+  price: 61,
+  details: [
+    { label: "Ingredients:", value: "European Coffee Beans, Black Goji Berry" },
+    { label: "Product Details:", value: GOJI_PACK },
+    { label: "Caffeine content:", value: <span className="font-mono text-[#5B7B5E]">2.7mg</span> },
+  ],
+  blurb: "All the ritual, none of the jitters. A gentler cup for evening moments and sensitive sippers.",
+};
+
+const PHYTOFIT: Product = {
+  index: "03",
+  heading: "h2",
+  images: [
+    { src: "/images/ehealthy/phytofit/5.jpeg", alt: "Phytofit detail 01", label: "Detail · 01" },
+    { src: "/images/ehealthy/phytofit/6.jpeg", alt: "Phytofit detail 02", label: "Detail · 02" },
+  ],
+  series: "Phytofit",
+  pill: { tone: "ghost", label: "Plant-based" },
+  name: "Phytofit",
+  zh: "诗豆",
+  tone: GOLD,
+  price: 84,
+  details: [
+    { label: "Ingredients:", value: "Soy, Banana (Original); Soy, Strawberry, Raspberry (Berry)" },
+    { label: "Product Details:", value: "30 packages/box (18g/package)" },
+  ],
+  blurb:
+    "A delicious soy-based beverage made for health-conscious people and those managing their weight with low-calorie diets.",
+};
+
+function ProductBlock({ product: p, onAddToCart }: { product: Product; onAddToCart: (qty: number) => void }) {
+  const Heading = p.heading;
+  return (
+    <ProductLayout
+      index={p.index}
+      images={<ImagePair images={p.images} />}
+      text={
+        <>
+          <div className="flex items-center gap-3 lg:justify-end">
+            <Eyebrow>{`Series · ${p.series}`}</Eyebrow>
+            <Pill tone={p.pill.tone}>{p.pill.label}</Pill>
+          </div>
+          <Heading className="font-display text-[clamp(38px,6vw,66px)] font-extrabold tracking-[-0.02em] leading-[0.96] text-[#231A14]">
+            {p.name}
+            <span className={`block text-[clamp(18px,2.2vw,24px)] font-semibold ${p.tone.zh} mt-3 tracking-wide`}>
+              {p.zh}
+            </span>
+          </Heading>
+          <div className="flex items-baseline gap-3 lg:justify-end">
+            <span className={`text-[clamp(28px,4vw,42px)] font-mono font-semibold ${p.tone.price} tracking-tight`}>
+              {`$${p.price.toFixed(2)}`}
+            </span>
+            <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#231A14]/50">/ 6-pack cans</span>
+          </div>
+          <Rule className="w-full lg:w-3/4" />
+          <div className="text-[15px] leading-[1.75] text-[#231A14]/70 space-y-3">
+            {p.details.map((d) => (
+              <div key={d.label} className="flex items-start gap-2.5">
+                <span className={`mt-1.5 h-1 w-1 rounded-full ${p.tone.dot} shrink-0`} />
+                <p>
+                  <span className={detailLabel}>{d.label}</span> {d.value}
+                </p>
+              </div>
+            ))}
+            <p className={`text-[#231A14]/65 italic border-l-2 ${p.tone.quote} pl-3 mt-2`}>{p.blurb}</p>
+          </div>
+          <div className="pt-2 lg:self-end">
+            <AddToCartControl label={p.name} price={p.price} onAddToCart={onAddToCart} />
+          </div>
+        </>
+      }
+    />
+  );
+}
+// =============================================================================
 // FEATURE STRIP
 // =============================================================================
+const FEATURES = [
+  { icon: <LeafIcon className="w-5 h-5" />, label: "Plant-powered", sub: "Natural ingredients" },
+  { icon: <BeanIcon className="w-5 h-5" />, label: "Antioxidant rich", sub: "Black goji blend" },
+  {
+    icon: (
+      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 21s-7-4.5-7-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-7 11-7 11Z" fill="currentColor" opacity="0.7" />
+      </svg>
+    ),
+    label: "Heart healthy",
+    sub: "Clinically studied",
+  },
+  {
+    icon: (
+      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" opacity="0.5" />
+        <path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
+      </svg>
+    ),
+    label: "Daily ritual",
+    sub: "3–4 cups a day",
+  },
+];
 function FeatureStrip() {
-  const features = [
-    { icon: <LeafIcon className="w-5 h-5" />, label: "Plant-powered", sub: "Natural ingredients" },
-    { icon: <BeanIcon className="w-5 h-5" />, label: "Antioxidant rich", sub: "Black goji blend" },
-    {
-      icon: (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 21s-7-4.5-7-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-7 11-7 11Z" fill="currentColor" opacity="0.7" />
-        </svg>
-      ),
-      label: "Heart healthy",
-      sub: "Clinically studied",
-    },
-    {
-      icon: (
-        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" opacity="0.5" />
-          <path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.7" />
-        </svg>
-      ),
-      label: "Daily ritual",
-      sub: "3–4 cups a day",
-    },
-  ];
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
-      {features.map((f, i) => (
+      {FEATURES.map((f) => (
         <div
-          key={i}
+          key={f.label}
           className="group flex flex-col items-center text-center gap-2 rounded-2xl border border-[#231A14]/[0.06] bg-white/40 backdrop-blur-sm px-3 py-5 hover:bg-white/70 hover:border-[#5B7B5E]/20 transition-all duration-300"
         >
           <span className="text-[#5B7B5E] group-hover:text-[#E8536B] transition-colors duration-300">{f.icon}</span>
@@ -467,171 +521,13 @@ export default function BubbleTwoPage() {
     setIsExiting(true);
     setTimeout(() => setIsOpen(false), 300);
   }, []);
-  const handleAddToCart = useCallback((_p: string, qty: number) => {
+  const handleAddToCart = useCallback((qty: number) => {
     setCartCount((c) => c + qty);
   }, []);
-  // ---------------------------------------------------------------------------
-  // Content blocks
-  // ---------------------------------------------------------------------------
-  const gojiCoffeeImages = (
-    <ImagePair
-      firstUp
-      first={<ImageCard src="/images/ehealthy/goji_coffee/1.png" alt="Goji Garden Coffee front" label="Hero · 01" priority />}
-      second={<ImageCard src="/images/ehealthy/goji_coffee/2.jpg" alt="Goji Garden Coffee detail" imgClassName="filter saturate-[1.15]" label="Detail · 02" />}
-    />
-  );
-  const gojiCoffeeText = (
-    <>
-      <div className="flex items-center gap-3 lg:justify-end">
-        <Eyebrow>Series · Goji Garden</Eyebrow>
-        <Pill tone="solid">Bestseller</Pill>
-      </div>
-      <h1 className="font-display text-[clamp(38px,6vw,66px)] font-extrabold tracking-[-0.02em] leading-[0.96] text-[#231A14]">
-        Goji Garden Coffee
-        <span className="block text-[clamp(18px,2.2vw,24px)] font-semibold text-[#5B7B5E] mt-3 tracking-wide">
-          枸杞花园咖啡
-        </span>
-      </h1>
-      <div className="flex items-baseline gap-3 lg:justify-end">
-        <span className="text-[clamp(28px,4vw,42px)] font-mono font-semibold text-[#231A14] tracking-tight">$61.00</span>
-        <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#231A14]/50">/ 6-pack cans</span>
-      </div>
-      <Rule className="w-full lg:w-3/4" />
-      <div className="text-[15px] leading-[1.75] text-[#231A14]/70 space-y-3">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Ingredients:</span> European Coffee Beans, Black Goji Berry</p>
-        </div>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Product Details:</span> 30 packages/box (2.5g/package)</p>
-        </div>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Caffeine content:</span> <span className="font-mono text-[#231A14]">69mg</span></p>
-        </div>
-        <p className="text-[#231A14]/65 italic border-l-2 border-[#5B7B5E]/30 pl-3 mt-2">
-          Crafted from just two natural ingredients — premium coffee beans and black goji berries. Every sachet is full of irresistible goodness.
-        </p>
-      </div>
-      <div className="pt-2 lg:self-end">
-        <AddToCartControl
-          label="Goji Garden Coffee"
-          price={61}
-          onAddToCart={(qty) => handleAddToCart("gojiCoffee", qty)}
-        />
-      </div>
-    </>
-  );
-  const gojiDecafImages = (
-    <ImagePair
-      firstUp
-      first={<ImageCard src="/images/ehealthy/goji_coffee/3.jpeg" alt="Goji Decaf front" label="Hero · 01" />}
-      second={<ImageCard src="/images/ehealthy/goji_coffee/4.jpeg" alt="Goji Decaf detail" imgClassName="filter saturate-[1.15]" label="Detail · 02" />}
-    />
-  );
-  const gojiDecafText = (
-    <>
-      <div className="flex items-center gap-3 lg:justify-end">
-        <Eyebrow>Series · Goji Garden</Eyebrow>
-        <Pill tone="sage">Decaf</Pill>
-      </div>
-      <h2 className="font-display text-[clamp(38px,6vw,66px)] font-extrabold tracking-[-0.02em] leading-[0.96] text-[#231A14]">
-        Goji Garden Decaffeinated
-        <span className="block text-[clamp(18px,2.2vw,24px)] font-semibold text-[#5B7B5E] mt-3 tracking-wide">
-          低因枸杞花园咖啡
-        </span>
-      </h2>
-      <div className="flex items-baseline gap-3 lg:justify-end">
-        <span className="text-[clamp(28px,4vw,42px)] font-mono font-semibold text-[#231A14] tracking-tight">$61.00</span>
-        <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#231A14]/50">/ 6-pack cans</span>
-      </div>
-      <Rule className="w-full lg:w-3/4" />
-      <div className="text-[15px] leading-[1.75] text-[#231A14]/70 space-y-3">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Ingredients:</span> European Coffee Beans, Black Goji Berry</p>
-        </div>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Product Details:</span> 30 packages/box (2.5g/package)</p>
-        </div>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#5B7B5E] shrink-0" />
-          <p><span className="font-semibold text-[#231A14]">Caffeine content:</span> <span className="font-mono text-[#5B7B5E]">2.7mg</span></p>
-        </div>
-        <p className="text-[#231A14]/65 italic border-l-2 border-[#5B7B5E]/30 pl-3 mt-2">
-          All the ritual, none of the jitters. A gentler cup for evening moments and sensitive sippers.
-        </p>
-      </div>
-      <div className="pt-2 lg:self-end">
-        <AddToCartControl
-          label="Goji Garden Decaffeinated"
-          price={61}
-          onAddToCart={(qty) => handleAddToCart("gojiDecaf", qty)}
-        />
-      </div>
-    </>
-  );
-  const phytofitImages = (
-    <ImagePair
-      firstUp
-      first={<ImageCard src="/images/ehealthy/phytofit/5.jpeg" alt="Phytofit detail 01" label="Detail · 01" />}
-      second={<ImageCard src="/images/ehealthy/phytofit/6.jpeg" alt="Phytofit detail 02" label="Detail · 02" />}
-    />
-  );
-  const phytofitText = (
-    <>
-      <div className="flex items-center gap-3 lg:justify-end">
-        <Eyebrow>Series · Phytofit</Eyebrow>
-        <Pill tone="ghost">Plant-based</Pill>
-      </div>
-      <h2 className="font-display text-[clamp(38px,6vw,66px)] font-extrabold tracking-[-0.02em] leading-[0.96] text-[#231A14]">
-        Phytofit
-        <span className="block text-[clamp(18px,2.2vw,24px)] font-semibold text-[#B8863B] mt-3 tracking-wide">
-          诗豆
-        </span>
-      </h2>
-      <div className="flex items-baseline gap-3 lg:justify-end">
-        <span className="text-[clamp(28px,4vw,42px)] font-mono font-semibold text-[#B8863B] tracking-tight">$84.00</span>
-        <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-[#231A14]/50">/ 6-pack cans</span>
-      </div>
-      <Rule className="w-full lg:w-3/4" />
-      <div className="text-[15px] leading-[1.75] text-[#231A14]/70 space-y-3">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#B8863B] shrink-0" />
-          <p>
-            <span className="font-semibold text-[#231A14]">Ingredients:</span>{" "}
-            Soy, Banana (Original); Soy, Strawberry, Raspberry (Berry)
-          </p>
-        </div>
-        <div className="flex items-start gap-2.5">
-          <span className="mt-1.5 h-1 w-1 rounded-full bg-[#B8863B] shrink-0" />
-          <p>
-            <span className="font-semibold text-[#231A14]">Product Details:</span>{" "}
-            30 packages/box (18g/package)
-          </p>
-        </div>
-        <p className="text-[#231A14]/65 italic border-l-2 border-[#B8863B]/30 pl-3 mt-2">
-          A delicious soy-based beverage made for health-conscious people and those managing their weight with low-calorie diets.
-        </p>
-      </div>
-      <div className="pt-2 lg:self-end">
-        <AddToCartControl
-          label="Phytofit"
-          price={84}
-          onAddToCart={(qty) => handleAddToCart("phytofit", qty)}
-        />
-      </div>
-    </>
-  );
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
   return (
     <main
       className="min-h-screen antialiased selection:bg-[#E8536B] selection:text-white relative"
-      style={{ background: C.purple, color: C.ink }}
+      style={{ background: "#e8d6e9ff", color: "#231A14" }}
     >
       <AmbientField />
       {/* Local keyframes for ambient drift */}
@@ -693,7 +589,7 @@ export default function BubbleTwoPage() {
       )}
       {/* ==================== HEADER ==================== */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-[#F6F0E8]/80 border-b border-[#231A14]/10">
-        <div className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} py-4 flex items-center justify-between`}>
+        <div className={`${CONTAINER} py-4 flex items-center justify-between`}>
           <Link
             href="/"
             className="group inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.22em] uppercase text-[#231A14]/70 hover:text-[#E8536B] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E8536B] focus-visible:ring-offset-2 rounded-full px-2 py-1"
@@ -712,21 +608,21 @@ export default function BubbleTwoPage() {
       {/* ==================== CONTENT ==================== */}
       <div className="relative z-10">
         {/* HERO INTRO / FEATURE STRIP */}
-        <section className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} pt-12 sm:pt-16`}>
+        <section className={`${CONTAINER} pt-12 sm:pt-16`}>
           <FeatureStrip />
         </section>
         {/* PRODUCT 01 */}
-        <section className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} pt-20 sm:pt-24 pb-24`}>
-          <ProductLayout index="01" imagesSide="right" images={gojiCoffeeImages} text={gojiCoffeeText} />
+        <section className={`${CONTAINER} pt-20 sm:pt-24 pb-24`}>
+          <ProductBlock product={GOJI_COFFEE} onAddToCart={handleAddToCart} />
         </section>
-        <Rule className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER}`} />
+        <Rule className={CONTAINER} />
         {/* PRODUCT 02 */}
-        <section className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} py-24`}>
-          <ProductLayout index="02" imagesSide="right" images={gojiDecafImages} text={gojiDecafText} />
+        <section className={`${CONTAINER} py-24`}>
+          <ProductBlock product={GOJI_DECAF} onAddToCart={handleAddToCart} />
         </section>
-        <Rule className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER}`} />
+        <Rule className={CONTAINER} />
         {/* RESEARCH BLURB */}
-        <section className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} py-24`}>
+        <section className={`${CONTAINER} py-24`}>
           <div className="mx-auto max-w-3xl text-center">
             <Eyebrow className="mb-6 inline-block">Field notes</Eyebrow>
             <h2 className="font-display text-[clamp(28px,4vw,44px)] font-extrabold tracking-tight leading-[1.05] text-[#231A14]">
@@ -745,15 +641,15 @@ export default function BubbleTwoPage() {
             </div>
           </div>
         </section>
-        <Rule className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER}`} />
+        <Rule className={CONTAINER} />
         {/* PRODUCT 03 */}
         <section className="border-t border-[#231A14]/10 bg-[#231A14]/[0.03]">
-          <div className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} py-24`}>
-            <ProductLayout index="03" imagesSide="right" images={phytofitImages} text={phytofitText} />
+          <div className={`${CONTAINER} py-24`}>
+            <ProductBlock product={PHYTOFIT} onAddToCart={handleAddToCart} />
           </div>
         </section>
         {/* FOOTER */}
-        <footer className={`${PAGE_MAX_WIDTH} mx-auto ${PAGE_GUTTER} py-16 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] font-mono tracking-widest uppercase text-[#231A14]/50`}>
+        <footer className={`${CONTAINER} py-16 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] font-mono tracking-widest uppercase text-[#231A14]/50`}>
           <span>© BePearls Enterprise</span>
           <span className="flex items-center gap-2">
             <span className="h-1 w-1 rounded-full bg-[#E8536B]" />

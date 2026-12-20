@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
+const NAV_LINKS = [
+  { href: "/pages/nifashion", label: "NI Fashion" },
+  { href: "/pages/ehealthy", label: "eHealthy" },
+  { href: "/pages/snowlotus", label: "Snow Lotus" },
+  { href: "/pages/uslandreseller", label: "US Land Reseller" },
+  { href: "/pages/embroidery", label: "Embroidery" },
+];
+
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
 
@@ -32,13 +40,7 @@ export default function Header() {
       </Link>
 
       <div className="hidden md:flex gap-9 text-sm font-medium">
-        {[
-          { href: "/pages/nifashion", label: "NI Fashion" },
-          { href: "/pages/ehealthy", label: "eHealthy" },
-          { href: "/pages/snowlotus", label: "Snow Lotus" },
-          { href: "/pages/uslandreseller", label: "US Land Reseller" },
-          { href: "/pages/embroidery", label: "Embroidery" },
-        ].map((link) => (
+        {NAV_LINKS.map((link) => (
           <Link
             key={link.href}
             href={link.href}

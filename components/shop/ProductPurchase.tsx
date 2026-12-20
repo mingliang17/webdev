@@ -21,7 +21,7 @@ export default function ProductPurchase({
   onColorChange,
 }: ProductPurchaseProps) {
   const [internalColorIndex, setInternalColorIndex] = useState(0);
-  const activeColorIndex = selectedColorIndex !== undefined ? selectedColorIndex : internalColorIndex;
+  const activeColorIndex = selectedColorIndex ?? internalColorIndex;
   const activeColorName = colors[activeColorIndex]?.name ?? "";
 
   const [size, setSize] = useState(sizes.length === 1 ? sizes[0] : "");

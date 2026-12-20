@@ -35,7 +35,6 @@ export type Product = {
   slug: string;
   name: string;
   chineseName?: string;
-  chinese_name?: string;
   id?: string;
   category: string; // Category slug
   price?: number;
@@ -156,7 +155,7 @@ export const products: Product[] = [
   {
     slug: "BI035",
     name: "Dual Purpose Blanket Cover & Pillowcase x 2",
-    chinese_name: "雙人兩用被套+枕套x2",
+    chineseName: "雙人兩用被套+枕套x2",
     id: "BI035",
     category: "bedding",
     images: [

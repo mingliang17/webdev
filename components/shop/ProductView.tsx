@@ -11,6 +11,20 @@ type ProductViewProps = {
   category: Category;
 };
 
+function DetailList({ label, items }: { label: string; items?: string[] }) {
+  if (!items?.length) return null;
+  return (
+    <div className="mt-6 border-t border-line pt-6">
+      <span className="field-label">{label}</span>
+      <ul className="space-y-2 text-sm text-ink/70">
+        {items.map((item) => (
+          <li key={item}>— {item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function ProductView({ product: p, category: cat }: ProductViewProps) {
   const images = p.images || [];
 
@@ -99,10 +113,8 @@ export default function ProductView({ product: p, category: cat }: ProductViewPr
       {/* Details */}
       <div className="md:sticky md:top-28 md:self-start">
         <h1 className="text-[clamp(32px,4.5vw,52px)] whitespace-pre-line">{p.name}</h1>
-        {(p.chineseName || p.chinese_name) && (
-          <p className="mt-3 text-3xl font-medium text-ink/80">
-            {p.chineseName || p.chinese_name}
-          </p>
+        {p.chineseName && (
+          <p className="mt-3 text-3xl font-medium text-ink/80">{p.chineseName}</p>
         )}
         {p.id && (
           <p className="mt-2 font-mono text-xs uppercase tracking-[.14em] text-ink/60">
@@ -119,38 +131,9 @@ export default function ProductView({ product: p, category: cat }: ProductViewPr
           onColorChange={handleColorChange}
         />
 
-        {p.dimensions && p.dimensions.length > 0 && (
-          <div className="mt-6 border-t border-line pt-6">
-            <span className="field-label">Dimensions</span>
-            <ul className="space-y-2 text-sm text-ink/70">
-              {p.dimensions.map((d) => (
-                <li key={d}>— {d}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {p.material && p.material.length > 0 && (
-          <div className="mt-6 border-t border-line pt-6">
-            <span className="field-label">Material</span>
-            <ul className="space-y-2 text-sm text-ink/70">
-              {p.material.map((m) => (
-                <li key={m}>— {m}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {p.details && p.details.length > 0 && (
-          <div className="mt-6 border-t border-line pt-6">
-            <span className="field-label">Details</span>
-            <ul className="space-y-2 text-sm text-ink/70">
-              {p.details.map((d) => (
-                <li key={d}>— {d}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <DetailList label="Dimensions" items={p.dimensions} />
+        <DetailList label="Material" items={p.material} />
+        <DetailList label="Details" items={p.details} />
 
         <Link href={categoryHref(cat.slug)} className="btn-link mt-8 inline-block">
           ← Back to {cat.name}

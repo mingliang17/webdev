@@ -22,8 +22,6 @@
   --animate-float-y: floatY 6s ease-in-out infinite;
   --animate-spin-slow: spin 40s linear infinite;
   --animate-marquee: marquee 22s linear infinite;
-  --animate-rise-in: riseIn 0.9s cubic-bezier(.22, 1, .36, 1) forwards;
-  --animate-pulse-dot: pulseDot 2.4s ease-in-out infinite;
 
   @keyframes drift {
 
@@ -72,32 +70,6 @@
 
     to {
       transform: translateX(-50%);
-    }
-  }
-
-  @keyframes riseIn {
-    from {
-      opacity: 0;
-      transform: translateY(22px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes pulseDot {
-
-    0%,
-    100% {
-      transform: scale(1);
-      opacity: 1;
-    }
-
-    50% {
-      transform: scale(1.5);
-      opacity: .5;
     }
   }
 
@@ -379,10 +351,6 @@ h3,
     @apply flex items-center gap-2 font-display text-xl font-extrabold;
   }
 
-  .brand-dot {
-    @apply h-2.5 w-2.5 animate-pulse-dot rounded-full bg-citrus;
-  }
-
   .nav-link {
     @apply relative py-1 text-sm font-medium transition-colors duration-300 ease-brand hover:text-citrus;
   }
@@ -398,10 +366,6 @@ h3,
 
   .btn-primary {
     @apply bg-ink text-cream hover:bg-citrus hover:text-ink;
-  }
-
-  .btn-outline {
-    @apply border-[1.5px] border-ink bg-transparent text-ink hover:bg-ink hover:text-cream;
   }
 
   .btn-link {
@@ -532,10 +496,6 @@ h3,
 
   .product-gallery> :first-child {
     @apply col-span-3;
-  }
-
-  .detail-list {
-    @apply mt-6 space-y-2 border-t border-line pt-6 text-sm text-ink/70;
   }
 
   .field-label {
