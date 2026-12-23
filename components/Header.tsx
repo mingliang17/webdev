@@ -1,61 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 
+const LINKS = [
+  { href: "/pages/nifashion", label: "NI Fashion" },
+  { href: "/pages/ehealthy", label: "eHealthy" },
+  { href: "/pages/snowlotus", label: "Snow Lotus" },
+  { href: "/pages/uslandreseller", label: "US Land Reseller" },
+  { href: "/pages/embroidery", label: "Embroidery" },
+];
+
 export default function Header() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
-    <nav
-      className={`fixed top-0 left-0 right-0 z-100 flex items-center justify-between transition-all duration-400 ease-brand ${scrolled
-        ? "bg-cream/75 backdrop-blur-md py-3.5 px-8 shadow-[0_1px_0_var(--color-line)]"
-        : "py-5.5 px-8"
-        }`}
-    >
+    <header>
+      {/* the logo floats on its own, so it doesn't set the navbar's height */}
       <Link
         href="/"
-        className="flex items-center transition-transform duration-300 ease-brand hover:scale-105"
+        className="fixed top-3 left-4 z-100 transition-transform duration-300 ease-brand hover:scale-105"
         aria-label="GlobalBeenco"
       >
-        <img
-          src="/images/logo_transparent.png"
-          alt="GlobalBeenco"
-          className="h-20 w-auto object-contain"
-        />
+        <img src="/images/logo_transparent.png" alt="GlobalBeenco" className="h-16 w-auto object-contain" />
       </Link>
 
-      <div className="hidden md:flex gap-9 text-sm font-medium">
-        {[
-          { href: "/pages/nifashion", label: "NI Fashion" },
-          { href: "/pages/ehealthy", label: "eHealthy" },
-          { href: "/pages/snowlotus", label: "Snow Lotus" },
-          { href: "/pages/uslandreseller", label: "US Land Reseller" },
-          { href: "/pages/embroidery", label: "Embroidery" },
-        ].map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="relative py-1 group"
-          >
+      <nav
+        className="liquid-glass fixed top-5 right-4 lg:right-auto lg:left-1/2 lg:-translate-x-1/2 z-100 flex w-max items-center gap-3 lg:gap-7 rounded-full py-1.5 pr-1.5 pl-1.5 md:pl-5 text-xs lg:text-sm font-medium whitespace-nowrap"
+        onPointerMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        }}
+      >
+        {LINKS.map((link) => (
+          <Link key={link.href} href={link.href} className="relative hidden md:block py-1 group">
             {link.label}
             <span className="absolute left-0 bottom-0 h-0.5 w-0 bg-citrus transition-all duration-300 ease-brand group-hover:w-full" />
           </Link>
         ))}
-      </div>
-
-      <Link
-        href="/#contact"
-        className="text-[13px] font-semibold px-5 py-2.5 rounded-full bg-ink text-cream transition-all duration-300 ease-brand hover:-translate-y-0.5 hover:bg-citrus hover:text-ink"
-      >
-        Contact Us
-      </Link>
-    </nav>
+        <Link
+          href="/#contact"
+          className="rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-cream transition-colors duration-300 ease-brand hover:bg-citrus hover:text-ink"
+        >
+          Contact Us
+        </Link>
+      </nav>
+    </header>
   );
 }

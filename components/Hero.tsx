@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { bubbles } from "@/lib/bubbles";
-import { newOutline, shapeBubble, makeSplatter, drawSplatter, type Contact, type Outline } from "@/lib/bubbleFx";
+import { newOutline, shapeBubble, pokeBubble, makeSplatter, drawSplatter, type Contact, type Outline } from "@/lib/bubbleFx";
 
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; x0: number; y0: number; outline: Outline };
 
@@ -33,6 +33,7 @@ export default function Hero({ children }: { children: ReactNode }) {
   const contactRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const ballRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const shadowRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   useEffect(() => {
     const section = sectionRef.current!;
@@ -53,6 +54,13 @@ export default function Hero({ children }: { children: ReactNode }) {
     let last = performance.now();
     let frame = 0;
     const mouse = { x: -9999, y: -9999 };
+    const hovered = bubbles.map(() => false);
+    const lights = bubbles.map(() => ({ x: 0, y: 0 })); // -1..1, eased towards the pointer
+
+    function poke(i: number, strength: number) {
+      const b = balls[i];
+      if (!reduced) pokeBubble(b.outline, Math.atan2(mouse.y - b.y, mouse.x - b.x), strength);
+    }
 
     const balls: Ball[] = bubbles.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, x0: 0, y0: 0, outline: newOutline() }));
 
@@ -185,6 +193,26 @@ export default function Hero({ children }: { children: ReactNode }) {
         const pts = shapeBubble(b.outline, b.r, contactsFor(b));
         const path = "M" + pts.map(([x, y]) => `${(50 + (x / half) * 50).toFixed(2)} ${(50 + (y / half) * 50).toFixed(2)}`).join("L") + "Z";
         el.style.transform = `translate3d(${b.x - half}px, ${b.y - half}px, 0)`;
+
+        // shadow falls below and slightly to the right of each bubble
+        const shadow = shadowRefs.current[i]!;
+        shadow.style.width = shadow.style.height = `${b.r * 2.3}px`;
+        shadow.style.transform = `translate3d(${b.x - b.r * 1.07}px, ${b.y - b.r * 0.93}px, 0)`;
+
+        // wobble as the pointer touches a bubble
+        const inside = !falling && Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r;
+        if (inside && !hovered[i]) poke(i, 0.025);
+        hovered[i] = inside;
+
+        // highlights and image parallax follow the pointer
+        const light = lights[i];
+        const active = mouse.x > -9999;
+        light.x += ((active ? clamp((mouse.x - b.x) / (width / 2), -1, 1) : 0) - light.x) * 0.08;
+        light.y += ((active ? clamp((mouse.y - b.y) / (height / 2), -1, 1) : 0) - light.y) * 0.08;
+        el.style.setProperty("--lx", `${32 + light.x * 18}%`);
+        el.style.setProperty("--ly", `${26 + light.y * 16}%`);
+        el.style.setProperty("--px", `${-light.x * b.r * 0.05}px`);
+        el.style.setProperty("--py", `${-light.y * b.r * 0.05}px`);
         const face = el.querySelector<HTMLElement>(".bubble-face")!;
         face.style.clipPath = `polygon(${pts.map(([x, y]) => `${50 + (x / half) * 50}% ${50 + (y / half) * 50}%`).join(",")})`;
         el.querySelector(".bubble-rim")!.setAttribute("d", path);
@@ -230,10 +258,15 @@ export default function Hero({ children }: { children: ReactNode }) {
       mouse.y = e.clientY - rect.top;
     };
     const leave = () => (mouse.x = mouse.y = -9999);
+    const press = (e: PointerEvent) => {
+      move(e);
+      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.06));
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
     observer.observe(text);
     stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerdown", press);
     stage.addEventListener("pointerleave", leave);
     stage.addEventListener("pointercancel", leave);
 
@@ -241,6 +274,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       cancelAnimationFrame(frame);
       observer.disconnect();
       stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerdown", press);
       stage.removeEventListener("pointerleave", leave);
       stage.removeEventListener("pointercancel", leave);
     };
@@ -259,6 +293,17 @@ export default function Hero({ children }: { children: ReactNode }) {
         </div>
 
         <div ref={layerRef} className="absolute inset-0 z-20 [&>div]:pointer-events-none">
+          {/* shadows first, so none is painted over a neighbouring bubble */}
+          {bubbles.map((bubble, i) => (
+            <span
+              key={bubble.id}
+              ref={(el) => {
+                shadowRefs.current[i] = el;
+              }}
+              className="bubble-shadow"
+              aria-hidden="true"
+            />
+          ))}
           {bubbles.map((bubble, i) => (
             <div
               key={bubble.id}
@@ -270,6 +315,8 @@ export default function Hero({ children }: { children: ReactNode }) {
               <Link href={bubble.href} className="bubble" aria-label={`Open ${bubble.title}`}>
                 <span className="bubble-face">
                   <img src={bubble.image} alt="" className="bubble-image" />
+                  <span className="bubble-lens" aria-hidden="true" />
+                  <span className="bubble-film" aria-hidden="true" />
                   <span className="bubble-shine" aria-hidden="true" />
                   <span className="bubble-content">
                     <span className="bubble-title">{bubble.title}</span>
