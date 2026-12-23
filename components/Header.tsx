@@ -50,11 +50,12 @@ export default function Header() {
         ))}
       </div>
 
-      <a
-        href="/pages/contact"
+      <Link
+        href="/#contact"
         className="text-[13px] font-semibold px-5 py-2.5 rounded-full bg-ink text-cream transition-all duration-300 ease-brand hover:-translate-y-0.5 hover:bg-citrus hover:text-ink"
       >
-        Contact Us     </a>
+        Contact Us
+      </Link>
     </nav>
   );
 }

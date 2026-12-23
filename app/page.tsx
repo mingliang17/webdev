@@ -9,11 +9,12 @@ export default function Home() {
   return (
     <main>
       <Header />
-      <Hero />
+      <Hero>
+        <Newsletter />
+      </Hero>
       {/* <FlavorDial />
       <FlavorShowcase />
       <ProcessStrip /> */}
-      <Newsletter />
     </main>
   );
 }

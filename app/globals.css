@@ -18,7 +18,6 @@
   --ease-brand: cubic-bezier(.22, 1, .36, 1);
 
   --animate-drift: drift 18s ease-in-out infinite;
-  --animate-bob: bob 4.5s ease-in-out infinite;
   --animate-float-y: floatY 6s ease-in-out infinite;
   --animate-spin-slow: spin 40s linear infinite;
   --animate-marquee: marquee 22s linear infinite;
@@ -38,18 +37,6 @@
 
     66% {
       transform: translate(-25px, 25px) scale(0.96);
-    }
-  }
-
-  @keyframes bob {
-
-    0%,
-    100% {
-      transform: translateY(0) rotate(-2deg);
-    }
-
-    50% {
-      transform: translateY(-16px) rotate(2deg);
     }
   }
 
@@ -98,20 +85,6 @@
     50% {
       transform: scale(1.5);
       opacity: .5;
-    }
-  }
-
-  @keyframes scrollLine {
-    0% {
-      top: -100%;
-    }
-
-    50% {
-      top: 0%;
-    }
-
-    100% {
-      top: 100%;
     }
   }
 
@@ -225,44 +198,37 @@ h3,
   position: relative;
   border-radius: 50%;
   cursor: pointer;
-}
-
-.bubble-glow {
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg,
-      var(--color-citrus),
-      var(--color-guava),
-      var(--color-lime),
-      var(--color-sun),
-      var(--color-citrus));
-  opacity: 0;
-  filter: blur(3px);
-  transition: opacity 0.45s var(--ease-brand);
-  animation: bubbleSpin 3.2s linear infinite;
-}
-
-.bubble:hover .bubble-glow,
-.bubble:focus-visible .bubble-glow {
-  opacity: 1;
-}
-
-@keyframes bubbleSpin {
-  to {
-    transform: rotate(360deg);
-  }
+  container-type: inline-size;
+  outline: none;
 }
 
 .bubble-face {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
   overflow: hidden;
   background: var(--color-ink-2);
-  box-shadow:
-    inset 0 0 0 2px rgb(251 241 222 / 0.25),
-    0 18px 30px -10px rgb(18 33 27 / 0.4);
+}
+
+/* soap-film sheen and rim; the outline itself is set from Hero.tsx */
+.bubble-shine {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 22% 14% at 32% 24%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(circle, transparent 52%, rgb(255 255 255 / 0.35) 71%);
+}
+
+.bubble-rim {
+  fill: none;
+  stroke: rgb(18 33 27 / 0.22);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.bubble:hover .bubble-rim,
+.bubble:focus-visible .bubble-rim {
+  stroke: var(--color-citrus);
+  stroke-width: 5px;
 }
 
 .bubble-image {
@@ -305,7 +271,7 @@ h3,
 .bubble-title {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(32px, 1.3vw + 8px, 48px);
+  font-size: clamp(14px, 9cqw, 48px);
   color: var(--color-cream);
   line-height: 1.2;
   text-shadow: 0 0 12px rgb(251 241 222 / 0.7), 0 0 24px var(--color-sun);
@@ -314,7 +280,7 @@ h3,
 .bubble-subtitle {
   font-family: var(--font-body);
   font-weight: 700;
-  font-size: clamp(16px, 0.9vw + 4px, 22px);
+  font-size: clamp(10px, 4.5cqw, 22px);
   color: var(--color-cream);
   opacity: 0.95;
   margin-top: 4px;

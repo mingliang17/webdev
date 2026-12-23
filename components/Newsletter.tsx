@@ -14,11 +14,13 @@ export default function Newsletter() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <footer id="join" className="relative bg-ink text-cream overflow-hidden pt-28">
+    <section className="relative min-h-[100svh] flex flex-col bg-ink text-cream overflow-hidden pt-28">
       <div className="absolute w-[420px] h-[420px] rounded-full blur-[70px] opacity-35 -top-24 -left-20 bg-guava animate-drift [animation-duration:20s]" />
       <div className="absolute w-[380px] h-[380px] rounded-full blur-[70px] opacity-35 -bottom-30 -right-16 bg-lime animate-drift [animation-duration:20s] [animation-delay:-6s]" />
 
-      <div className="relative z-2 max-w-[640px] mx-auto text-center pb-22 px-8">
+      {/* add further Contact content inside this wrapper */}
+      <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">
+      <div className="w-full max-w-[640px] mx-auto text-center px-8">
         <div className="eyebrow text-cream/60">Make your choices</div>
         <h2 className="text-[clamp(30px,4.4vw,46px)] my-3.5 mb-7.5">
           Be first to taste what&apos;s next.
@@ -45,6 +47,7 @@ export default function Newsletter() {
           </button>
         </form>
       </div>
+      </div>
 
       <div className="relative z-2 overflow-hidden border-y border-cream/14 py-4">
         <div className="flex gap-10 whitespace-nowrap w-max animate-marquee">
@@ -59,14 +62,14 @@ export default function Newsletter() {
         </div>
       </div>
 
-      <div className="relative z-2 max-w-[1180px] mx-auto px-8 border-t border-cream/14 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-cream/55">
+      <footer className="relative z-2 w-full max-w-[1180px] mx-auto px-8 border-t border-cream/14 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-cream/55">
         <span>© 2026 Bepearls Enterprise</span>
         <div className="flex gap-4.5">
           <a href="#" className="hover:text-cream transition-colors">Instagram</a>
           <a href="#" className="hover:text-cream transition-colors">TikTok</a>
-          <a href="#" className="hover:text-cream transition-colors">Contact</a>
+          <a href="#contact" className="hover:text-cream transition-colors">Contact</a>
         </div>
-      </div>
-    </footer>
+      </footer>
+    </section>
   );
 }
