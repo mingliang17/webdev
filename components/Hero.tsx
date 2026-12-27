@@ -66,25 +66,25 @@ const ITEMS: Item[] = [
   ...TEXT_BUBBLES.map((t) => ({ kind: "text" as const, ...t })),
 ];
 
-const SIZE_SCALE = 1.1;
+const SIZE_SCALE = 1.3;
 const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bulge
 
 // Motion tuning (per 60fps frame)
-const KICK = 0.5; // random jostling that drives the Brownian motion
-const DRAG = 0.985;
-const SOFTNESS = 0.01; // higher = firmer bounces, less squishing
-const MAX_SPEED = 3;
-const ENTER_GRAVITY = 0.4; // downward pull during the initial drop-in
-const ENTER_MAX_SPEED = 5.5;
-const LANDING_GAP = 6; // space between bubbles once they have dropped
+const BALL_SPEED = 1.5; // constant travel speed once the billiard motion starts (slowed)
+const WALL_BOUNCE = 1; // perfect reflection off the container walls
+const SOFTNESS = 0.005; // higher = firmer bounces, less squishing
+const MAX_SPEED = 6; // ceiling so collisions can't run away
+const ENTER_GRAVITY = 0.25; // downward pull during the initial drop-in (slowed)
+const ENTER_MAX_SPEED = 3.5; // cap on fall speed during entrance (slowed)
+const LANDING_GAP = 3; // space between bubbles once they have dropped
 const COVERAGE = 0.3; // before SIZE_SCALE: leaves room to roam and to land without overlapping
 
 // Scroll tuning
-const TRAVEL_VH = 220; // scroll distance of the whole transition
-const FALL_START = 0.08; // progress at which the bubbles break loose
+const TRAVEL_VH = 260; // scroll distance of the whole transition (longer = slower)
+const FALL_START = 0.12; // progress at which the bubbles break loose
 const POP_AT = 0.995; // burst as Contact reaches the top of the screen
-const CONTACT_DELAY = 800; // ms after the pop before Contact fades in
-const CONTACT_FADE = 700;
+const CONTACT_DELAY = 900; // ms after the pop before Contact fades in
+const CONTACT_FADE = 800;
 
 const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 
@@ -121,6 +121,12 @@ export default function Hero({ children }: { children: ReactNode }) {
     const mouse = { x: -9999, y: -9999 };
     const hovered = ITEMS.map(() => false);
     const lights = ITEMS.map(() => ({ x: 0, y: 0 })); // -1..1, eased towards the pointer
+
+    // Track whether the first bubble has reached the bottom (switches on billiard motion)
+    let billiardsActive = false;
+    // Track whether the reader has scrolled down at all (switches on the exit animation)
+    let scrolledDown = false;
+    let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
 
     function poke(i: number, strength: number) {
       const b = balls[i];
@@ -220,12 +226,79 @@ export default function Hero({ children }: { children: ReactNode }) {
       }
     }
 
+    // Constant-velocity billiard motion: travel, reflect off walls, collide elastically.
+    function billiard(dt: number) {
+      for (const b of balls) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+      }
+
+      // wall collisions (perfect reflection, keeping speed constant)
+      for (const b of balls) {
+        if (b.x - b.r < 0) {
+          b.x = b.r;
+          b.vx = Math.abs(b.vx) * WALL_BOUNCE;
+        } else if (b.x + b.r > width) {
+          b.x = width - b.r;
+          b.vx = -Math.abs(b.vx) * WALL_BOUNCE;
+        }
+        if (b.y - b.r < 0) {
+          b.y = b.r;
+          b.vy = Math.abs(b.vy) * WALL_BOUNCE;
+        } else if (b.y + b.r > height) {
+          b.y = height - b.r;
+          b.vy = -Math.abs(b.vy) * WALL_BOUNCE;
+        }
+      }
+
+      // bubble-bubble elastic collisions (equal mass impulse along the normal)
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i];
+          const c = balls[j];
+          const dx = c.x - a.x;
+          const dy = c.y - a.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const overlap = a.r + c.r - dist;
+          if (overlap <= 0) continue;
+
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          const corr = overlap * 0.5;
+          a.x -= nx * corr;
+          a.y -= ny * corr;
+          c.x += nx * corr;
+          c.y += ny * corr;
+
+          const rvx = c.vx - a.vx;
+          const rvy = c.vy - a.vy;
+          const vn = rvx * nx + rvy * ny;
+          if (vn > 0) continue;
+
+          const impulse = vn;
+          a.vx += nx * impulse;
+          a.vy += ny * impulse;
+          c.vx -= nx * impulse;
+          c.vy -= ny * impulse;
+        }
+      }
+
+      // renormalize to the constant target speed so energy stays stable
+      for (const b of balls) {
+        const speed = Math.hypot(b.vx, b.vy) || 1;
+        const scale = BALL_SPEED / speed;
+        b.vx = clamp(b.vx * scale, -MAX_SPEED, MAX_SPEED);
+        b.vy = clamp(b.vy * scale, -MAX_SPEED, MAX_SPEED);
+      }
+    }
+
     function drift(dt: number) {
       for (const b of balls) {
         if (!b.entered) {
           // initial entrance: fall down from above the viewport until inside the page
           b.vy = Math.min(b.vy + ENTER_GRAVITY * dt, ENTER_MAX_SPEED);
-          b.vx *= DRAG ** dt;
+          b.vx *= 0.985 ** dt;
           b.x += b.vx * dt;
           b.y += b.vy * dt;
 
@@ -246,16 +319,17 @@ export default function Hero({ children }: { children: ReactNode }) {
         }
 
         if (!reduced) {
-          b.vx += (Math.random() - 0.5) * KICK * Math.sqrt(dt);
-          b.vy += (Math.random() - 0.5) * KICK * Math.sqrt(dt);
+          // Brownian jostling: strong random impulse each frame drives continuous drift
+          b.vx += (Math.random() - 0.5) * 0.55 * Math.sqrt(dt);
+          b.vy += (Math.random() - 0.5) * 0.55 * Math.sqrt(dt);
         }
         // a bubble under the pointer holds still so it can be read and clicked;
         // one just outside it is nudged away
         const dx = b.x - mouse.x;
         const dy = b.y - mouse.y;
         const dist = Math.hypot(dx, dy) || 1;
-        let drag = DRAG;
-        if (dist < b.r) drag = 0.85;
+        let drag = 0.975;
+        if (dist < b.r) drag = 0.9;
         else if (dist < b.r + 60) {
           b.vx += (dx / dist) * 0.09 * dt;
           b.vy += (dy / dist) * 0.09 * dt;
@@ -331,6 +405,12 @@ export default function Hero({ children }: { children: ReactNode }) {
       const p = progress();
       const fall = clamp((p - FALL_START) / (POP_AT - FALL_START));
 
+      // Detect first downward scroll: once the user scrolls down at all, the
+      // exit animation is allowed to take over.
+      const sy = window.scrollY;
+      if (sy > lastScrollY + 1) scrolledDown = true;
+      lastScrollY = sy;
+
       // break loose: remember where each bubble was, then let gravity take over
       if (fall > 0 && !falling) {
         balls.forEach((b) => ((b.entered = true), (b.x0 = b.x), (b.y0 = b.y)));
@@ -339,14 +419,38 @@ export default function Hero({ children }: { children: ReactNode }) {
       if (fall === 0 && falling) balls.forEach((b) => ((b.x = b.x0), (b.y = b.y0), (b.vx = b.vy = 0)));
       falling = fall > 0;
 
-      if (!falling) drift(dt);
-      else if (!reduced) {
+      // While waiting for the first bubble to reach the bottom, keep the
+      // entrance gravity running. Once the first bubble has touched the
+      // bottom, all bubbles switch to the gravity-free billiard motion.
+      if (!falling) {
+        if (!billiardsActive) {
+          // run the original entrance logic until a bubble hits the bottom
+          drift(dt);
+          if (balls.some((b) => b.entered)) {
+            billiardsActive = true;
+            // give every bubble a deterministic velocity for the billiard phase
+            balls.forEach((b, i) => {
+              const angle = (i / balls.length) * Math.PI * 2 + Math.PI / 4;
+              b.vx = Math.cos(angle) * BALL_SPEED;
+              b.vy = Math.sin(angle) * BALL_SPEED;
+              b.entered = true;
+            });
+          }
+        } else {
+          // gravity-free continuous billiard motion
+          billiard(dt);
+        }
+      } else if (!reduced) {
+        // exit animation: gravity drop to non-overlapping landing spots.
+        // Guard landing[i] in case a frame runs before landingSpots() populated it.
+        if (landing.length !== balls.length) landing = landingSpots();
         balls.forEach((b, i) => {
-          // staggered release, constant acceleration, all land at POP_AT
+          const spot = landing[i];
+          if (!spot) return; // skip this frame rather than throw
           const delay = i * 0.06;
           const t = clamp((fall - delay) / (1 - delay));
-          b.x = b.x0 + (landing[i].x - b.x0) * t;
-          b.y = b.y0 + (landing[i].y - b.y0) * t * t;
+          b.x = b.x0 + (spot.x - b.x0) * t;
+          b.y = b.y0 + (spot.y - b.y0) * t * t;
         });
         separate(clamp(fall * 5));
       }
