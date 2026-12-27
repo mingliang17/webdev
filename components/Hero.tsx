@@ -26,6 +26,7 @@ type Ball = {
   r: number;
   x0: number;
   y0: number;
+  inside: boolean; // fully below the top edge, so it can bounce off it
   outline: Outline;
 };
 
@@ -72,8 +73,11 @@ const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bul
 const BALL_SPEED = 1.5; // constant travel speed once the billiard motion starts (slowed)
 const GAP = 8; // clear space kept between bubbles, enough to cover their slight wobble
 const COVERAGE = 0.3; // before SIZE_SCALE: share of the screen the bubbles aim to fill
-const ENTER_TIME = 1400; // ms each bubble takes to drop in
-const ENTER_STAGGER = 110; // ms between one bubble starting to drop and the next
+const DROP_TIME = 150; // frames for the first bubble to reach the bottom; higher = weaker gravity
+const DROP_SPACING = 0.07; // extra height between successive bubbles, as a share of the screen
+const BOUNCE_SPEED = 4; // speed as gravity switches off, easing down to BALL_SPEED
+const SETTLE = 0.98; // share of the extra speed kept each frame
+
 // Scroll tuning
 const TRAVEL_VH = 260; // scroll distance of the whole transition (longer = slower)
 const FALL_START = 0.12; // progress at which the bubbles break loose
@@ -111,8 +115,11 @@ export default function Hero({ children }: { children: ReactNode }) {
     let releaseOrder: number[] = [];
     let spots: { x: number; y: number }[] = []; // where the drop-in ends
     let ranks: number[] = []; // lowest spot first
-    let introTime = 0; // ms of drop-in played so far
-    let introDone = reduced;
+    let dropTime = 0; // frames of drop-in played so far
+    let bouncing = reduced; // gravity is off
+    let speed = BALL_SPEED;
+    let held = -1; // the bubble under the pointer or with keyboard focus
+    let focused = -1;
     let poppedAt = 0;
     let drops: ReturnType<typeof makeSplatter> = [];
     let last = performance.now();
@@ -134,6 +141,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       r: 0,
       x0: 0,
       y0: 0,
+      inside: reduced,
       outline: newOutline(),
     }));
 
@@ -178,8 +186,8 @@ export default function Hero({ children }: { children: ReactNode }) {
         const starts = balls.map((b) => ({ x: b.x0, y: b.y0, r: b.r }));
         const fixed = separate(starts) ? starts : spots;
         fixed.forEach((start, i) => ((balls[i].x0 = start.x), (balls[i].y0 = start.y)));
-      } else if (introDone && !separate(balls)) {
-        balls.forEach((b, i) => ((b.x = spots[i].x), (b.y = spots[i].y)));
+      } else if (bouncing && !separate(balls)) {
+        balls.forEach((b, i) => ((b.x = spots[i].x), (b.y = spots[i].y), (b.inside = true)));
       }
     }
 
@@ -212,13 +220,15 @@ export default function Hero({ children }: { children: ReactNode }) {
       return placed;
     }
 
-    // Moves overlapping bubbles apart while keeping them on screen.
+    // Moves overlapping bubbles apart while keeping them on screen. The held
+    // bubble stays put unless that leaves no other way to separate them.
     // Returns false if they are too jammed to separate.
-    function separate(list: { x: number; y: number; r: number }[]) {
+    function separate(list: { x: number; y: number; r: number; inside?: boolean }[], still?: object) {
       for (let pass = 0; pass < 100; pass++) {
         for (const b of list) {
           b.x = clamp(b.x, b.r, width - b.r);
-          b.y = clamp(b.y, b.r, height - b.r);
+          // bubbles still on their way in may be above the top edge
+          b.y = clamp(b.y, b.inside === false ? -Infinity : b.r, height - b.r);
         }
         let worst = 0;
         for (let i = 0; i < list.length; i++) {
@@ -233,10 +243,11 @@ export default function Hero({ children }: { children: ReactNode }) {
             worst = Math.max(worst, overlap);
             const nx = dx / dist;
             const ny = dy / dist;
-            a.x -= (nx * overlap) / 2;
-            a.y -= (ny * overlap) / 2;
-            c.x += (nx * overlap) / 2;
-            c.y += (ny * overlap) / 2;
+            const share = pass < 50 && a === still ? 0 : pass < 50 && c === still ? 1 : 0.5;
+            a.x -= nx * overlap * share;
+            a.y -= ny * overlap * share;
+            c.x += nx * overlap * (1 - share);
+            c.y += ny * overlap * (1 - share);
           }
         }
         if (worst < 0.5) return true;
@@ -253,33 +264,42 @@ export default function Hero({ children }: { children: ReactNode }) {
       return rank;
     }
 
-    // Every bubble follows the same curve down to its own resting place, lower
-    // ones first, so an upper bubble can never catch up with the one beneath it.
-    function stepIntro(elapsed: number) {
-      introTime += elapsed;
+    // The bubbles fall together under light gravity. Those that start higher stay
+    // higher, so none can overlap. Gravity switches off when the first one lands.
+    function stepIntro(dt: number) {
+      dropTime += dt;
+      const gravity = (2 * height) / DROP_TIME ** 2;
+      const fallen = Math.min((gravity * dropTime ** 2) / 2, height);
       balls.forEach((b, i) => {
-        const t = clamp((introTime - ranks[i] * ENTER_STAGGER) / ENTER_TIME);
         b.x = spots[i].x;
-        b.y = spots[i].y - height * (1 - t) ** 3;
+        b.y = spots[i].y - height - ranks[i] * height * DROP_SPACING + fallen;
+        b.inside = b.y >= b.r;
       });
-      if (introTime < ENTER_TIME + ENTER_STAGGER * (balls.length - 1)) return;
+      if (fallen < height) return;
 
-      introDone = true;
+      bouncing = true;
+      speed = BOUNCE_SPEED;
       balls.forEach((b, i) => {
-        const heading = ((i + 0.5) / balls.length) * Math.PI * 2;
-        b.vx = Math.cos(heading) * BALL_SPEED;
-        b.vy = Math.sin(heading) * BALL_SPEED;
+        // those on screen bounce up and outwards; the rest carry on down into view
+        const heading = ((i + 0.5) / balls.length) * Math.PI;
+        b.vx = b.inside ? Math.cos(heading) * speed : 0;
+        b.vy = b.inside ? -Math.sin(heading) * speed : speed;
       });
     }
 
-    // Constant-speed billiard motion.
+    // Billiard motion with no gravity.
     function stepBubbles(dt: number) {
+      speed = BALL_SPEED + (speed - BALL_SPEED) * SETTLE ** dt;
+      const still = balls[held];
+
       for (const b of balls) {
+        if (b === still) continue;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+        if (b.y >= b.r) b.inside = true;
         if (b.x - b.r < 0) b.vx = Math.abs(b.vx);
         else if (b.x + b.r > width) b.vx = -Math.abs(b.vx);
-        if (b.y - b.r < 0) b.vy = Math.abs(b.vy);
+        if (b.y - b.r < 0 && b.inside) b.vy = Math.abs(b.vy);
         else if (b.y + b.r > height) b.vy = -Math.abs(b.vy);
       }
 
@@ -294,6 +314,16 @@ export default function Hero({ children }: { children: ReactNode }) {
           if (dist >= a.r + c.r + GAP) continue;
           const nx = dx / dist;
           const ny = dy / dist;
+          if (a === still || c === still) {
+            // bounce off the paused bubble as if it were a wall
+            const other = a === still ? c : a;
+            const side = a === still ? 1 : -1;
+            const towards = (other.vx * nx + other.vy * ny) * side;
+            if (towards >= 0) continue;
+            other.vx -= 2 * towards * nx * side;
+            other.vy -= 2 * towards * ny * side;
+            continue;
+          }
           const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
           if (vn > 0) continue;
           a.vx += nx * vn;
@@ -302,13 +332,16 @@ export default function Hero({ children }: { children: ReactNode }) {
           c.vy -= ny * vn;
         }
       }
-      separate(balls);
+      separate(balls, still);
 
       // keep a steady speed
       for (const b of balls) {
-        const speed = Math.hypot(b.vx, b.vy) || 1;
-        b.vx *= BALL_SPEED / speed;
-        b.vy *= BALL_SPEED / speed;
+        if (b === still) continue;
+        // bubbles not yet in view head straight down until they are
+        if (!b.inside) (b.vx = 0), (b.vy = 1);
+        const current = Math.hypot(b.vx, b.vy) || 1;
+        b.vx *= speed / current;
+        b.vy *= speed / current;
       }
     }
 
@@ -334,13 +367,13 @@ export default function Hero({ children }: { children: ReactNode }) {
 
     function contactsFor(b: Ball): Contact[] {
       // bubbles still dropping in stay perfectly round
-      if (!falling && !introDone) return [];
+      if (!falling && !bouncing) return [];
       const list: Contact[] = [
         { nx: -1, ny: 0, h: Math.max(b.x, b.r * 0.96) },
         { nx: 1, ny: 0, h: Math.max(width - b.x, b.r * 0.96) },
         { nx: 0, ny: 1, h: Math.max(height - b.y, b.r * 0.96) },
       ];
-      if (!falling) list.push({ nx: 0, ny: -1, h: Math.max(b.y, b.r * 0.96) });
+      if (!falling && b.inside) list.push({ nx: 0, ny: -1, h: Math.max(b.y, b.r * 0.96) });
       for (const c of balls) {
         if (c === b) continue;
         const dx = c.x - b.x;
@@ -375,8 +408,14 @@ export default function Hero({ children }: { children: ReactNode }) {
 
       if (falling) {
         if (!reduced) stepFall(fall);
-      } else if (!introDone) stepIntro(dt * 16.67);
-      else if (!reduced) stepBubbles(dt);
+      } else if (!bouncing) stepIntro(dt);
+      else if (!reduced) {
+        const hit = balls.findIndex((b) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r);
+        // stay with the bubble already held while the pointer is still on it
+        const kept = balls[held] && Math.hypot(mouse.x - balls[held].x, mouse.y - balls[held].y) < balls[held].r;
+        held = focused >= 0 ? focused : kept ? held : hit;
+        stepBubbles(dt);
+      }
 
       if (fall === 1 && !poppedAt) {
         poppedAt = now;
@@ -444,7 +483,7 @@ export default function Hero({ children }: { children: ReactNode }) {
     // reduced motion: start at rest, otherwise start just above the screen
     balls.forEach((b, i) => {
       b.x = spots[i].x;
-      b.y = spots[i].y - (reduced ? 0 : height);
+      b.y = spots[i].y - (reduced ? 0 : height + ranks[i] * height * DROP_SPACING);
     });
     frame = requestAnimationFrame(tick);
 
@@ -458,8 +497,16 @@ export default function Hero({ children }: { children: ReactNode }) {
       move(e);
       balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.01));
     };
+    const focus = (e: FocusEvent) => {
+      const link = e.target as HTMLElement;
+      // only for keyboard focus, so a tapped bubble is not left paused
+      focused = link.matches(":focus-visible") ? ballRefs.current.findIndex((el) => el?.contains(link)) : -1;
+    };
+    const blur = () => (focused = -1);
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
+    layer.addEventListener("focusin", focus);
+    layer.addEventListener("focusout", blur);
     stage.addEventListener("pointermove", move);
     stage.addEventListener("pointerdown", press);
     stage.addEventListener("pointerleave", leave);
@@ -468,6 +515,8 @@ export default function Hero({ children }: { children: ReactNode }) {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      layer.removeEventListener("focusin", focus);
+      layer.removeEventListener("focusout", blur);
       stage.removeEventListener("pointermove", move);
       stage.removeEventListener("pointerdown", press);
       stage.removeEventListener("pointerleave", leave);
