@@ -33,13 +33,6 @@ type Ball = {
 const BASE_RADII = [260, 260, 260, 150, 150];
 const TEXT_BUBBLES: TextBubble[] = [
   {
-    id: "text-title",
-    text: "Wealth & Health",
-    baseRadius: 155,
-    tone: "title",
-    isTitle: true,
-  },
-  {
     id: "text-1",
     text: "Creating wealth builds financial freedom, while maintaining good health brings happiness and energy. Both are essential for living a successful, balanced, and fulfilling life.",
     baseRadius: 175,
@@ -83,6 +76,8 @@ const SOFTNESS = 0.01; // higher = firmer bounces, less squishing
 const MAX_SPEED = 3;
 const ENTER_GRAVITY = 0.4; // downward pull during the initial drop-in
 const ENTER_MAX_SPEED = 5.5;
+const LANDING_GAP = 6; // space between bubbles once they have dropped
+const COVERAGE = 0.3; // before SIZE_SCALE: leaves room to roam and to land without overlapping
 
 // Scroll tuning
 const TRAVEL_VH = 220; // scroll distance of the whole transition
@@ -96,6 +91,7 @@ const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 export default function Hero({ children }: { children: ReactNode }) {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLDivElement>(null);
@@ -106,6 +102,7 @@ export default function Hero({ children }: { children: ReactNode }) {
   useEffect(() => {
     const section = sectionRef.current!;
     const stage = stageRef.current!;
+    const title = titleRef.current!;
     const label = labelRef.current!;
     const layer = layerRef.current!;
     const contact = contactRef.current!;
@@ -116,6 +113,7 @@ export default function Hero({ children }: { children: ReactNode }) {
     let width = 0;
     let height = 0;
     let falling = false;
+    let landing: { x: number; y: number }[] = [];
     let poppedAt = 0;
     let drops: ReturnType<typeof makeSplatter> = [];
     let last = performance.now();
@@ -154,15 +152,72 @@ export default function Hero({ children }: { children: ReactNode }) {
       const free = width * height;
       const k = Math.min(
         1,
-        Math.sqrt((free * 0.5) / radii.reduce((s, r) => s + Math.PI * r * r, 0)),
+        Math.sqrt((free * COVERAGE) / radii.reduce((s, r) => s + Math.PI * r * r, 0)),
         (Math.min(width, height) * 0.45) / Math.max(...radii),
       );
       const fitCap = (Math.min(width, height) * 0.49) / Math.max(...radii);
       balls.forEach((b, i) => {
-        b.r = radii[i] * Math.min(k * SIZE_SCALE, fitCap);
+        // text bubbles have a minimum size, so their words still fit on phones
+        const floor = ITEMS[i].kind === "text" ? 0.48 : 0;
+        b.r = radii[i] * Math.min(Math.max(k * SIZE_SCALE, floor), fitCap);
         const el = ballRefs.current[i]!;
         el.style.width = el.style.height = `${(b.r * 2) / BOX}px`;
       });
+      if (falling) landing = landingSpots();
+    }
+
+    // Where each bubble comes to rest: as low as it can go without touching one
+    // already placed, and as close as possible to the column it fell from.
+    function landingSpots() {
+      const spots: { x: number; y: number }[] = [];
+      const placed: number[] = [];
+      const lowestFirst = balls.map((_, i) => i).sort((i, j) => balls[j].y0 - balls[i].y0);
+
+      for (const i of lowestFirst) {
+        const { r, x0 } = balls[i];
+        const min = r;
+        const max = Math.max(width - r, r);
+        let best = { x: min, y: -Infinity };
+        for (let step = 0; step <= 200; step++) {
+          const x = min + ((max - min) * step) / 200;
+          let y = height - r;
+          for (const j of placed) {
+            const reach = r + balls[j].r + LANDING_GAP;
+            const dx = x - spots[j].x;
+            if (Math.abs(dx) < reach) y = Math.min(y, spots[j].y - Math.sqrt(reach * reach - dx * dx));
+          }
+          if (y > best.y + 1 || (y > best.y - 1 && Math.abs(x - x0) < Math.abs(best.x - x0))) best = { x, y };
+        }
+        spots[i] = best;
+        placed.push(i);
+      }
+      return spots;
+    }
+
+    // Pushes bubbles apart while they are on their way down, so none overlap.
+    function separate(strength: number) {
+      for (let pass = 0; pass < 20; pass++) {
+        for (let i = 0; i < balls.length; i++) {
+          for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i];
+            const c = balls[j];
+            const dx = c.x - a.x;
+            const dy = c.y - a.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const overlap = a.r + c.r + LANDING_GAP - dist;
+            if (overlap <= 0) continue;
+            const f = (overlap / 2) * strength;
+            a.x -= (dx / dist) * f;
+            a.y -= (dy / dist) * f;
+            c.x += (dx / dist) * f;
+            c.y += (dy / dist) * f;
+          }
+        }
+        for (const b of balls) {
+          b.x = clamp(b.x, b.r, width - b.r);
+          b.y = Math.min(b.y, height - b.r);
+        }
+      }
     }
 
     function drift(dt: number) {
@@ -182,8 +237,10 @@ export default function Hero({ children }: { children: ReactNode }) {
 
           if (b.y >= b.r * 1.05) {
             b.entered = true;
-            b.vx += (Math.random() - 0.5) * KICK * 2;
-            b.vy = clamp(b.vy, -MAX_SPEED, MAX_SPEED);
+            // head off in any direction rather than carrying on downwards
+            const heading = Math.random() * Math.PI * 2;
+            b.vx = Math.cos(heading) * MAX_SPEED * 0.6;
+            b.vy = Math.sin(heading) * MAX_SPEED * 0.6;
           }
           continue;
         }
@@ -275,7 +332,10 @@ export default function Hero({ children }: { children: ReactNode }) {
       const fall = clamp((p - FALL_START) / (POP_AT - FALL_START));
 
       // break loose: remember where each bubble was, then let gravity take over
-      if (fall > 0 && !falling) balls.forEach((b) => ((b.entered = true), (b.x0 = b.x), (b.y0 = b.y)));
+      if (fall > 0 && !falling) {
+        balls.forEach((b) => ((b.entered = true), (b.x0 = b.x), (b.y0 = b.y)));
+        landing = landingSpots();
+      }
       if (fall === 0 && falling) balls.forEach((b) => ((b.x = b.x0), (b.y = b.y0), (b.vx = b.vy = 0)));
       falling = fall > 0;
 
@@ -285,9 +345,10 @@ export default function Hero({ children }: { children: ReactNode }) {
           // staggered release, constant acceleration, all land at POP_AT
           const delay = i * 0.06;
           const t = clamp((fall - delay) / (1 - delay));
-          b.x = b.x0;
-          b.y = b.y0 + (height - b.r * 0.65 - b.y0) * t * t;
+          b.x = b.x0 + (landing[i].x - b.x0) * t;
+          b.y = b.y0 + (landing[i].y - b.y0) * t * t;
         });
+        separate(clamp(fall * 5));
       }
 
       if (fall === 1 && !poppedAt) {
@@ -336,7 +397,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       layer.style.visibility = hidden;
       layer.style.opacity = String(reduced ? 1 - fall : 1);
       layer.style.pointerEvents = falling ? "none" : "auto";
-      label.style.opacity = String(clamp(1 - fall * 2));
+      title.style.opacity = label.style.opacity = String(clamp(1 - fall * 2));
       contact.style.opacity = String(shown);
       contact.style.transform = `translate3d(0, ${(1 - shown) * 30}px, 0)`;
       contact.inert = shown < 0.5;
@@ -409,6 +470,10 @@ export default function Hero({ children }: { children: ReactNode }) {
           className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center text-ink/55 text-lg whitespace-nowrap"
         >
           Here are some choices:
+        </div>
+
+        <div ref={titleRef} className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center text-center px-4">
+          <h1 className="hero-title">Health is Wealth</h1>
         </div>
 
         <div ref={layerRef} className="absolute inset-0 z-20 [&>div]:pointer-events-none">

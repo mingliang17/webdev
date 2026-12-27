@@ -14,14 +14,14 @@ export default function Newsletter() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <section className="relative min-h-[100svh] flex flex-col bg-ink text-cream overflow-hidden pt-28">
-      <div className="absolute w-[420px] h-[420px] rounded-full blur-[70px] opacity-35 -top-24 -left-20 bg-guava animate-drift [animation-duration:20s]" />
-      <div className="absolute w-[380px] h-[380px] rounded-full blur-[70px] opacity-35 -bottom-30 -right-16 bg-lime animate-drift [animation-duration:20s] [animation-delay:-6s]" />
+    <section className="relative min-h-[100svh] flex flex-col bg-[linear-gradient(160deg,var(--color-cream)_20%,#FFD3DF_60%,#FFA9C6)] text-black overflow-hidden pt-28">
+      <div className="absolute w-[420px] h-[420px] rounded-full blur-[70px] opacity-45 -top-24 -left-20 bg-guava animate-drift [animation-duration:20s]" />
+      <div className="absolute w-[380px] h-[380px] rounded-full blur-[70px] opacity-45 -bottom-30 -right-16 bg-lime animate-drift [animation-duration:20s] [animation-delay:-6s]" />
 
       {/* add further Contact content inside this wrapper */}
       <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">
       <div className="w-full max-w-[640px] mx-auto text-center px-8">
-        <div className="eyebrow text-cream/60">Make your choices</div>
+        <div className="eyebrow text-black opacity-100!">Make your choices</div>
         <h2 className="text-[clamp(30px,4.4vw,46px)] my-3.5 mb-7.5">
           Be first to taste what&apos;s next.
         </h2>
@@ -37,11 +37,11 @@ export default function Newsletter() {
             type="email"
             required
             placeholder="you@email.com"
-            className="flex-1 min-w-55 px-4.5 py-3.5 rounded-full border border-cream/25 bg-cream/6 text-cream text-sm outline-none placeholder:text-cream/40 transition-colors duration-300 ease-brand focus:border-citrus focus:bg-cream/10"
+            className="flex-1 min-w-55 px-4.5 py-3.5 rounded-full border border-black/35 bg-white/50 text-black text-sm outline-none placeholder:text-black/50 transition-colors duration-300 ease-brand focus:border-citrus focus:bg-white/80"
           />
           <button
             type="submit"
-            className="px-6 py-3.5 rounded-full bg-citrus text-ink font-semibold text-sm transition-transform duration-300 ease-brand hover:-translate-y-0.5 hover:scale-102"
+            className="px-6 py-3.5 rounded-full bg-citrus text-black font-semibold text-sm transition-transform duration-300 ease-brand hover:-translate-y-0.5 hover:scale-102"
           >
             {submitted ? "You're in ✓" : "Sign up"}
           </button>
@@ -49,12 +49,12 @@ export default function Newsletter() {
       </div>
       </div>
 
-      <div className="relative z-2 overflow-hidden border-y border-cream/14 py-4">
+      <div className="relative z-2 overflow-hidden border-y border-black/15 py-4">
         <div className="flex gap-10 whitespace-nowrap w-max animate-marquee">
           {[...marqueeItems, ...marqueeItems].map((item, i) => (
             <span
               key={i}
-              className="font-display font-bold text-[15px] flex items-center gap-10 opacity-70 after:content-['◆'] after:text-citrus after:text-[10px]"
+              className="font-display font-bold text-[15px] flex items-center gap-10 after:content-['◆'] after:text-citrus after:text-[10px]"
             >
               {item}
             </span>
@@ -62,12 +62,12 @@ export default function Newsletter() {
         </div>
       </div>
 
-      <footer className="relative z-2 w-full max-w-[1180px] mx-auto px-8 border-t border-cream/14 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-cream/55">
+      <footer className="relative z-2 w-full max-w-[1180px] mx-auto px-8 border-t border-black/15 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-black">
         <span>© 2026 Bepearls Enterprise</span>
         <div className="flex gap-4.5">
-          <a href="#" className="hover:text-cream transition-colors">Instagram</a>
-          <a href="#" className="hover:text-cream transition-colors">TikTok</a>
-          <a href="#contact" className="hover:text-cream transition-colors">Contact</a>
+          <a href="#" className="hover:underline">Instagram</a>
+          <a href="#" className="hover:underline">TikTok</a>
+          <a href="#contact" className="hover:underline">Contact</a>
         </div>
       </footer>
     </section>
