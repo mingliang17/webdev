@@ -8,13 +8,14 @@ import { newOutline, shapeBubble, pokeBubble, makeSplatter, drawSplatter, type C
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; x0: number; y0: number; outline: Outline };
 
 const BASE_RADII = [260, 260, 260, 150, 150];
+const SIZE_SCALE = 1.25;
 const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bulge
 
 // Motion tuning (per 60fps frame)
-const KICK = 0.35; // random jostling that drives the Brownian motion
+const KICK = 1.4; // random jostling that drives the Brownian motion
 const DRAG = 0.985;
-const SOFTNESS = 0.0016; // lower = squishier contacts
-const MAX_SPEED = 3;
+const SOFTNESS = 0.0045; // higher = firmer bounces, less squishing
+const MAX_SPEED = 9;
 
 // Scroll tuning
 const TRAVEL_VH = 220; // scroll distance of the whole transition
@@ -81,8 +82,9 @@ export default function Hero({ children }: { children: ReactNode }) {
         Math.sqrt((free * 0.5) / radii.reduce((s, r) => s + Math.PI * r * r, 0)),
         (Math.min(width, height - ceiling) * 0.45) / Math.max(...radii),
       );
+      const fitCap = (Math.min(width, height - ceiling) * 0.49) / Math.max(...radii);
       balls.forEach((b, i) => {
-        b.r = radii[i] * k;
+        b.r = radii[i] * Math.min(k * SIZE_SCALE, fitCap);
         const el = ballRefs.current[i]!;
         el.style.width = el.style.height = `${(b.r * 2) / BOX}px`;
       });
@@ -102,8 +104,8 @@ export default function Hero({ children }: { children: ReactNode }) {
         let drag = DRAG;
         if (dist < b.r) drag = 0.85;
         else if (dist < b.r + 60) {
-          b.vx += (dx / dist) * 0.12 * dt;
-          b.vy += (dy / dist) * 0.12 * dt;
+          b.vx += (dx / dist) * 0.36 * dt;
+          b.vy += (dy / dist) * 0.36 * dt;
         }
         b.vx = clamp(b.vx * drag ** dt, -MAX_SPEED, MAX_SPEED);
         b.vy = clamp(b.vy * drag ** dt, -MAX_SPEED, MAX_SPEED);
@@ -114,8 +116,8 @@ export default function Hero({ children }: { children: ReactNode }) {
         const push = (overlap: number) => Math.max(overlap, 0) * SOFTNESS * 4 * dt;
         b.vx += push(b.r - b.x) - push(b.x + b.r - width);
         b.vy += push(ceiling + b.r - b.y) - push(b.y + b.r - height);
-        b.x = clamp(b.x, b.r * 0.75, width - b.r * 0.75);
-        b.y = clamp(b.y, ceiling + b.r * 0.75, height - b.r * 0.75);
+        b.x = clamp(b.x, b.r * 0.9, width - b.r * 0.9);
+        b.y = clamp(b.y, ceiling + b.r * 0.9, height - b.r * 0.9);
       }
 
       for (let i = 0; i < balls.length; i++) {
@@ -150,7 +152,7 @@ export default function Hero({ children }: { children: ReactNode }) {
         const d = Math.hypot(dx, dy) || 1;
         if (d >= b.r + c.r) continue;
         const h = (d * d + b.r * b.r - c.r * c.r) / (2 * d);
-        list.push({ nx: dx / d, ny: dy / d, h: Math.max(h, b.r * 0.55) });
+        list.push({ nx: dx / d, ny: dy / d, h: Math.max(h, b.r * 0.86) });
       }
       return list;
     }
@@ -201,7 +203,7 @@ export default function Hero({ children }: { children: ReactNode }) {
 
         // wobble as the pointer touches a bubble
         const inside = !falling && Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r;
-        if (inside && !hovered[i]) poke(i, 0.025);
+        if (inside && !hovered[i]) poke(i, 0.01);
         hovered[i] = inside;
 
         // highlights and image parallax follow the pointer
@@ -260,7 +262,7 @@ export default function Hero({ children }: { children: ReactNode }) {
     const leave = () => (mouse.x = mouse.y = -9999);
     const press = (e: PointerEvent) => {
       move(e);
-      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.06));
+      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.025));
     };
     const observer = new ResizeObserver(resize);
     observer.observe(stage);

@@ -26,9 +26,9 @@ export function shapeBubble(o: Outline, r: number, contacts: Contact[]): [number
   const lost = limit.reduce((sum, l) => sum + Math.max(1 - l, 0), 0) / POINTS;
 
   return o.s.map((s, i) => {
-    const target = Math.min(limit[i], 1 + lost * 0.9, 1.1);
-    o.v[i] = (o.v[i] + (target - s) * 0.18) * 0.82; // higher = jellier
-    o.s[i] = Math.min(s + o.v[i], limit[i], 1.11);
+    const target = Math.min(limit[i], 1 + lost * 0.45, 1.04);
+    o.v[i] = (o.v[i] + (target - s) * 0.24) * 0.68; // higher = jellier
+    o.s[i] = Math.min(s + o.v[i], limit[i], 1.045);
     return [COS[i] * o.s[i] * r, SIN[i] * o.s[i] * r];
   });
 }
