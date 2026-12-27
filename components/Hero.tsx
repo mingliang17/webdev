@@ -73,15 +73,15 @@ const ITEMS: Item[] = [
   ...TEXT_BUBBLES.map((t) => ({ kind: "text" as const, ...t })),
 ];
 
-const SIZE_SCALE = 1.25;
+const SIZE_SCALE = 1.1;
 const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bulge
 
 // Motion tuning (per 60fps frame)
-const KICK = 0.175; // random jostling that drives the Brownian motion
+const KICK = 0.5; // random jostling that drives the Brownian motion
 const DRAG = 0.985;
-const SOFTNESS = 0.0045; // higher = firmer bounces, less squishing
-const MAX_SPEED = 1.5;
-const ENTER_GRAVITY = 0.22; // downward pull during the initial drop-in
+const SOFTNESS = 0.01; // higher = firmer bounces, less squishing
+const MAX_SPEED = 3;
+const ENTER_GRAVITY = 0.4; // downward pull during the initial drop-in
 const ENTER_MAX_SPEED = 5.5;
 
 // Scroll tuning
@@ -403,7 +403,7 @@ export default function Hero({ children }: { children: ReactNode }) {
   return (
     <>
     <section ref={sectionRef} className="relative" style={{ height: `calc(100svh + ${TRAVEL_VH}vh)` }}>
-      <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,#FDF8EC,var(--color-cream))]">
+      <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,var(--color-cream),pink)]">
         <div
           ref={labelRef}
           className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center text-ink/55 text-lg whitespace-nowrap"

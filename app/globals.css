@@ -14,6 +14,8 @@
   --color-lime: #C6E23D;
   --color-sun: #FFC94D;
   --color-line: rgb(18 33 27 / 0.12);
+  --color-gray: rgb(18 33 27 / 0.35);'
+  --color-black: #0A1410;'
 
   --ease-brand: cubic-bezier(.22, 1, .36, 1);
 
