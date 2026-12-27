@@ -27,10 +27,15 @@ export function shapeBubble(o: Outline, r: number, contacts: Contact[]): [number
 
   return o.s.map((s, i) => {
     const target = Math.min(limit[i], 1 + lost * 0.9, 1.1);
-    o.v[i] = (o.v[i] + (target - s) * 0.18) * 0.74;
+    o.v[i] = (o.v[i] + (target - s) * 0.18) * 0.82; // higher = jellier
     o.s[i] = Math.min(s + o.v[i], limit[i], 1.11);
     return [COS[i] * o.s[i] * r, SIN[i] * o.s[i] * r];
   });
+}
+
+/** Jelly wobble: squashes along `angle` and bulges across it. */
+export function pokeBubble(o: Outline, angle: number, strength: number) {
+  ANGLES.forEach((a, i) => (o.v[i] -= strength * Math.cos(2 * (a - angle))));
 }
 
 type Drop = { x: number; y: number; tx: number; ty: number; size: number; color: string; drip: number };
