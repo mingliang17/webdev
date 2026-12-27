@@ -337,6 +337,10 @@ h3,
   background: radial-gradient(circle at 30% 25%, #fffdf6, var(--color-cream-2) 78%);
 }
 
+.bubble-text-title .bubble-face {
+  background: radial-gradient(circle at 30% 25%, var(--color-ink-2), var(--color-ink) 80%);
+}
+
 .bubble-text-sun .bubble-face {
   background: radial-gradient(circle at 30% 25%, #fffaf0, color-mix(in srgb, var(--color-sun) 26%, var(--color-cream)) 82%);
 }
@@ -367,6 +371,15 @@ h3,
   font-size: clamp(10px, 7cqw, 20px);
   line-height: 1.22;
   letter-spacing: -0.015em;
+}
+
+span.bubble-text-title {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(14px, 13cqw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--color-cream);
 }
 
 /* =====================================================================

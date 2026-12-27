@@ -9,13 +9,14 @@ type TextBubble = {
   id: string;
   text: string;
   baseRadius: number;
-  tone: "sun" | "citrus" | "lime";
+  tone: "title" | "sun" | "citrus" | "lime";
+  isTitle?: boolean;
   isHeading?: boolean;
 };
 
 type Item =
   | { kind: "image"; id: string; href: string; title: string; subtitle?: string; image: string; baseRadius: number }
-  | { kind: "text"; id: string; text: string; tone: TextBubble["tone"]; isHeading?: boolean; baseRadius: number };
+  | { kind: "text"; id: string; text: string; tone: TextBubble["tone"]; isTitle?: boolean; isHeading?: boolean; baseRadius: number };
 
 type Ball = {
   x: number;
@@ -31,6 +32,13 @@ type Ball = {
 
 const BASE_RADII = [260, 260, 260, 150, 150];
 const TEXT_BUBBLES: TextBubble[] = [
+  {
+    id: "text-title",
+    text: "Wealth & Health",
+    baseRadius: 155,
+    tone: "title",
+    isTitle: true,
+  },
   {
     id: "text-1",
     text: "Creating wealth builds financial freedom, while maintaining good health brings happiness and energy. Both are essential for living a successful, balanced, and fulfilling life.",
@@ -69,12 +77,12 @@ const SIZE_SCALE = 1.25;
 const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bulge
 
 // Motion tuning (per 60fps frame)
-const KICK = 0.7; // random jostling that drives the Brownian motion
+const KICK = 0.175; // random jostling that drives the Brownian motion
 const DRAG = 0.985;
 const SOFTNESS = 0.0045; // higher = firmer bounces, less squishing
-const MAX_SPEED = 6;
-const ENTER_GRAVITY = 0.28; // downward pull during the initial drop-in
-const ENTER_MAX_SPEED = 8;
+const MAX_SPEED = 1.5;
+const ENTER_GRAVITY = 0.22; // downward pull during the initial drop-in
+const ENTER_MAX_SPEED = 5.5;
 
 // Scroll tuning
 const TRAVEL_VH = 220; // scroll distance of the whole transition
@@ -88,7 +96,7 @@ const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 export default function Hero({ children }: { children: ReactNode }) {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLDivElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -98,7 +106,7 @@ export default function Hero({ children }: { children: ReactNode }) {
   useEffect(() => {
     const section = sectionRef.current!;
     const stage = stageRef.current!;
-    const text = textRef.current!;
+    const label = labelRef.current!;
     const layer = layerRef.current!;
     const contact = contactRef.current!;
     const canvas = canvasRef.current!;
@@ -107,7 +115,6 @@ export default function Hero({ children }: { children: ReactNode }) {
 
     let width = 0;
     let height = 0;
-    let ceiling = 0;
     let falling = false;
     let poppedAt = 0;
     let drops: ReturnType<typeof makeSplatter> = [];
@@ -137,21 +144,20 @@ export default function Hero({ children }: { children: ReactNode }) {
     function resize() {
       width = stage.clientWidth;
       height = stage.clientHeight;
-      ceiling = Math.min(text.offsetHeight, height * 0.6);
       const dpr = window.devicePixelRatio || 1;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // size the bubbles so they fit the free area, keeping their proportions
+      // size the bubbles so they fit the full page, keeping their proportions
       const radii = ITEMS.map((item) => item.baseRadius);
-      const free = width * (height - ceiling);
+      const free = width * height;
       const k = Math.min(
         1,
         Math.sqrt((free * 0.5) / radii.reduce((s, r) => s + Math.PI * r * r, 0)),
-        (Math.min(width, height - ceiling) * 0.45) / Math.max(...radii),
+        (Math.min(width, height) * 0.45) / Math.max(...radii),
       );
-      const fitCap = (Math.min(width, height - ceiling) * 0.49) / Math.max(...radii);
+      const fitCap = (Math.min(width, height) * 0.49) / Math.max(...radii);
       balls.forEach((b, i) => {
         b.r = radii[i] * Math.min(k * SIZE_SCALE, fitCap);
         const el = ballRefs.current[i]!;
@@ -162,7 +168,7 @@ export default function Hero({ children }: { children: ReactNode }) {
     function drift(dt: number) {
       for (const b of balls) {
         if (!b.entered) {
-          // initial entrance: fall down from above the viewport until inside the stage
+          // initial entrance: fall down from above the viewport until inside the page
           b.vy = Math.min(b.vy + ENTER_GRAVITY * dt, ENTER_MAX_SPEED);
           b.vx *= DRAG ** dt;
           b.x += b.vx * dt;
@@ -170,11 +176,11 @@ export default function Hero({ children }: { children: ReactNode }) {
 
           const push = (overlap: number) => Math.max(overlap, 0) * SOFTNESS * 4 * dt;
           b.vx += push(b.r - b.x) - push(b.x + b.r - width);
-          b.x = clamp(b.x, b.r * 0.9, width - b.r * 0.9);
+          b.x = clamp(b.x, b.r * 0.97, width - b.r * 0.97);
           b.vy -= push(b.y + b.r - height);
-          if (b.y > height - b.r * 0.9) b.y = height - b.r * 0.9;
+          if (b.y > height - b.r * 0.97) b.y = height - b.r * 0.97;
 
-          if (b.y >= ceiling + b.r * 1.05) {
+          if (b.y >= b.r * 1.05) {
             b.entered = true;
             b.vx += (Math.random() - 0.5) * KICK * 2;
             b.vy = clamp(b.vy, -MAX_SPEED, MAX_SPEED);
@@ -194,20 +200,20 @@ export default function Hero({ children }: { children: ReactNode }) {
         let drag = DRAG;
         if (dist < b.r) drag = 0.85;
         else if (dist < b.r + 60) {
-          b.vx += (dx / dist) * 0.36 * dt;
-          b.vy += (dy / dist) * 0.36 * dt;
+          b.vx += (dx / dist) * 0.09 * dt;
+          b.vy += (dy / dist) * 0.09 * dt;
         }
         b.vx = clamp(b.vx * drag ** dt, -MAX_SPEED, MAX_SPEED);
         b.vy = clamp(b.vy * drag ** dt, -MAX_SPEED, MAX_SPEED);
         b.x += b.vx * dt;
         b.y += b.vy * dt;
 
-        // soft walls: sink in a little, get pushed back
+        // firm walls: barely flatten on contact
         const push = (overlap: number) => Math.max(overlap, 0) * SOFTNESS * 4 * dt;
         b.vx += push(b.r - b.x) - push(b.x + b.r - width);
-        b.vy += push(ceiling + b.r - b.y) - push(b.y + b.r - height);
-        b.x = clamp(b.x, b.r * 0.9, width - b.r * 0.9);
-        b.y = clamp(b.y, ceiling + b.r * 0.9, height - b.r * 0.9);
+        b.vy += push(b.r - b.y) - push(b.y + b.r - height);
+        b.x = clamp(b.x, b.r * 0.97, width - b.r * 0.97);
+        b.y = clamp(b.y, b.r * 0.97, height - b.r * 0.97);
       }
 
       for (let i = 0; i < balls.length; i++) {
@@ -221,11 +227,19 @@ export default function Hero({ children }: { children: ReactNode }) {
           const dist = Math.hypot(dx, dy) || 1;
           const overlap = a.r + c.r - dist;
           if (overlap <= 0) continue;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          // gently separate overlapping bubbles so they only flatten slightly
+          const sep = overlap * 0.15;
+          a.x -= nx * sep;
+          a.y -= ny * sep;
+          c.x += nx * sep;
+          c.y += ny * sep;
           const f = overlap * SOFTNESS * dt;
-          a.vx -= (dx / dist) * f;
-          a.vy -= (dy / dist) * f;
-          c.vx += (dx / dist) * f;
-          c.vy += (dy / dist) * f;
+          a.vx -= nx * f;
+          a.vy -= ny * f;
+          c.vx += nx * f;
+          c.vy += ny * f;
         }
       }
     }
@@ -236,7 +250,7 @@ export default function Hero({ children }: { children: ReactNode }) {
         { nx: 1, ny: 0, h: width - b.x },
         { nx: 0, ny: 1, h: height - b.y },
       ];
-      if (!falling && b.entered) list.push({ nx: 0, ny: -1, h: b.y - ceiling });
+      if (!falling && b.entered) list.push({ nx: 0, ny: -1, h: b.y });
       for (const c of balls) {
         if (c === b) continue;
         const dx = c.x - b.x;
@@ -244,7 +258,7 @@ export default function Hero({ children }: { children: ReactNode }) {
         const d = Math.hypot(dx, dy) || 1;
         if (d >= b.r + c.r) continue;
         const h = (d * d + b.r * b.r - c.r * c.r) / (2 * d);
-        list.push({ nx: dx / d, ny: dy / d, h: Math.max(h, b.r * 0.86) });
+        list.push({ nx: dx / d, ny: dy / d, h: Math.max(h, b.r * 0.96) });
       }
       return list;
     }
@@ -293,9 +307,9 @@ export default function Hero({ children }: { children: ReactNode }) {
         shadow.style.width = shadow.style.height = `${b.r * 2.3}px`;
         shadow.style.transform = `translate3d(${b.x - b.r * 1.07}px, ${b.y - b.r * 0.93}px, 0)`;
 
-        // wobble as the pointer touches a bubble
+        // subtle wobble as the pointer touches a bubble
         const inside = !falling && Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r;
-        if (inside && !hovered[i]) poke(i, 0.01);
+        if (inside && !hovered[i]) poke(i, 0.004);
         hovered[i] = inside;
 
         // highlights and image parallax follow the pointer
@@ -322,7 +336,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       layer.style.visibility = hidden;
       layer.style.opacity = String(reduced ? 1 - fall : 1);
       layer.style.pointerEvents = falling ? "none" : "auto";
-      text.style.opacity = String(clamp(1 - fall * 2));
+      label.style.opacity = String(clamp(1 - fall * 2));
       contact.style.opacity = String(shown);
       contact.style.transform = `translate3d(0, ${(1 - shown) * 30}px, 0)`;
       contact.inert = shown < 0.5;
@@ -340,10 +354,10 @@ export default function Hero({ children }: { children: ReactNode }) {
 
     resize();
     if (reduced) {
-      // reduced motion: start already spread across the free area
+      // reduced motion: start already spread across the full page
       balls.forEach((b, i) => {
         b.x = clamp((width * (i + 0.5)) / balls.length, b.r, width - b.r);
-        b.y = clamp(ceiling + (height - ceiling) * (i % 2 ? 0.7 : 0.35), ceiling + b.r, height - b.r);
+        b.y = clamp(height * (i % 2 ? 0.68 : 0.32), b.r, height - b.r);
       });
     } else {
       // spawn above the top edge with staggered heights so they cascade in
@@ -353,7 +367,7 @@ export default function Hero({ children }: { children: ReactNode }) {
         const laneX = (width * (idx + 0.5)) / balls.length;
         b.x = clamp(laneX + (Math.random() - 0.5) * 40, b.r, width - b.r);
         b.y = -b.r - 24 - step * 80 - Math.random() * 40;
-        b.vx = (Math.random() - 0.5) * 1.2;
+        b.vx = (Math.random() - 0.5) * 0.3;
         b.vy = 1.5;
       });
     }
@@ -367,11 +381,10 @@ export default function Hero({ children }: { children: ReactNode }) {
     const leave = () => (mouse.x = mouse.y = -9999);
     const press = (e: PointerEvent) => {
       move(e);
-      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.025));
+      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.01));
     };
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
-    observer.observe(text);
     stage.addEventListener("pointermove", move);
     stage.addEventListener("pointerdown", press);
     stage.addEventListener("pointerleave", leave);
@@ -391,9 +404,11 @@ export default function Hero({ children }: { children: ReactNode }) {
     <>
     <section ref={sectionRef} className="relative" style={{ height: `calc(100svh + ${TRAVEL_VH}vh)` }}>
       <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,#FDF8EC,var(--color-cream))]">
-        <div ref={textRef} className="relative z-10 pointer-events-none pt-28 pb-6 text-center px-6">
-          <h1 className="text-[clamp(32px,10vw,54px)] mt-2">Wealth & Health</h1>
-          <div className="text-xl mt-4">Here are some choices:</div>
+        <div
+          ref={labelRef}
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center text-ink/55 text-lg whitespace-nowrap"
+        >
+          Here are some choices:
         </div>
 
         <div ref={layerRef} className="absolute inset-0 z-20 [&>div]:pointer-events-none">
@@ -438,7 +453,15 @@ export default function Hero({ children }: { children: ReactNode }) {
                     <span className="bubble-lens" aria-hidden="true" />
                     <span className="bubble-film" aria-hidden="true" />
                     <span className="bubble-shine" aria-hidden="true" />
-                    <span className={item.isHeading ? "bubble-text-copy bubble-text-heading" : "bubble-text-copy"}>
+                    <span
+                      className={
+                        item.isTitle
+                          ? "bubble-text-copy bubble-text-title"
+                          : item.isHeading
+                            ? "bubble-text-copy bubble-text-heading"
+                            : "bubble-text-copy"
+                      }
+                    >
                       {item.text}
                     </span>
                   </span>
