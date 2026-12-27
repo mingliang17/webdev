@@ -18,17 +18,20 @@ export const newOutline = (): Outline => ({ s: Array(POINTS).fill(1), v: Array(P
  */
 export function shapeBubble(o: Outline, r: number, contacts: Contact[]): [number, number][] {
   const limit = COS.map((cos, i) =>
-    contacts.reduce((m, c) => {
-      const d = cos * c.nx + SIN[i] * c.ny;
-      return d > 0.01 ? Math.min(m, c.h / r / d) : m;
-    }, 2),
+    Math.max(
+      0.85,
+      contacts.reduce((m, c) => {
+        const d = cos * c.nx + SIN[i] * c.ny;
+        return d > 0.01 ? Math.min(m, c.h / r / d) : m;
+      }, 2),
+    ),
   );
   const lost = limit.reduce((sum, l) => sum + Math.max(1 - l, 0), 0) / POINTS;
 
   return o.s.map((s, i) => {
     const target = Math.min(limit[i], 1 + lost * 0.2, 1.015);
     o.v[i] = (o.v[i] + (target - s) * 0.32) * 0.55; // lower damping = firmer bubble
-    o.s[i] = Math.min(s + o.v[i], limit[i], 1.018);
+    o.s[i] = Math.max(0.85, Math.min(s + o.v[i], limit[i], 1.018));
     return [COS[i] * o.s[i] * r, SIN[i] * o.s[i] * r];
   });
 }
