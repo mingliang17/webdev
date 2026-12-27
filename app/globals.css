@@ -318,6 +318,57 @@ h3,
   white-space: pre-line;
 }
 
+/* Text-only hero bubbles joining the animation */
+.bubble-text {
+  cursor: default;
+}
+
+.bubble-text:hover .bubble-rim,
+.bubble-text:focus-visible .bubble-rim {
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 2.5px;
+}
+
+.bubble-text .bubble-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 15%;
+  background: radial-gradient(circle at 30% 25%, #fffdf6, var(--color-cream-2) 78%);
+}
+
+.bubble-text-sun .bubble-face {
+  background: radial-gradient(circle at 30% 25%, #fffaf0, color-mix(in srgb, var(--color-sun) 26%, var(--color-cream)) 82%);
+}
+
+.bubble-text-citrus .bubble-face {
+  background: radial-gradient(circle at 30% 25%, #fff7f2, color-mix(in srgb, var(--color-citrus) 20%, var(--color-cream)) 82%);
+}
+
+.bubble-text-lime .bubble-face {
+  background: radial-gradient(circle at 30% 25%, #f9fce8, color-mix(in srgb, var(--color-lime) 24%, var(--color-cream)) 82%);
+}
+
+.bubble-text-copy {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: clamp(9px, 5.1cqw, 16px);
+  line-height: 1.38;
+  color: var(--color-ink);
+  white-space: normal;
+}
+
+.bubble-text-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(10px, 7cqw, 20px);
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+}
+
 /* =====================================================================
    Shared shop design system — reusable classes used by /pages/nifashion and its
    category + product pages. Change a value here and every page updates.

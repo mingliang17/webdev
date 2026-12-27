@@ -5,17 +5,76 @@ import Link from "next/link";
 import { bubbles } from "@/lib/bubbles";
 import { newOutline, shapeBubble, pokeBubble, makeSplatter, drawSplatter, type Contact, type Outline } from "@/lib/bubbleFx";
 
-type Ball = { x: number; y: number; vx: number; vy: number; r: number; x0: number; y0: number; outline: Outline };
+type TextBubble = {
+  id: string;
+  text: string;
+  baseRadius: number;
+  tone: "sun" | "citrus" | "lime";
+  isHeading?: boolean;
+};
+
+type Item =
+  | { kind: "image"; id: string; href: string; title: string; subtitle?: string; image: string; baseRadius: number }
+  | { kind: "text"; id: string; text: string; tone: TextBubble["tone"]; isHeading?: boolean; baseRadius: number };
+
+type Ball = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  x0: number;
+  y0: number;
+  entered: boolean;
+  outline: Outline;
+};
 
 const BASE_RADII = [260, 260, 260, 150, 150];
+const TEXT_BUBBLES: TextBubble[] = [
+  {
+    id: "text-1",
+    text: "Creating wealth builds financial freedom, while maintaining good health brings happiness and energy. Both are essential for living a successful, balanced, and fulfilling life.",
+    baseRadius: 175,
+    tone: "sun",
+  },
+  {
+    id: "text-2",
+    text: "How to Maintain Good Health – Prevention Is Better Than Cure",
+    baseRadius: 120,
+    tone: "citrus",
+    isHeading: true,
+  },
+  {
+    id: "text-3",
+    text: "Maintain good health through balanced meals, regular exercise, sufficient sleep, and routine check-ups. Prevention today supports a healthier future.",
+    baseRadius: 165,
+    tone: "lime",
+  },
+];
+
+const ITEMS: Item[] = [
+  ...bubbles.map((b, i) => ({
+    kind: "image" as const,
+    id: `bubble-${b.id}`,
+    href: b.href,
+    title: b.title,
+    subtitle: b.subtitle,
+    image: b.image,
+    baseRadius: BASE_RADII[i % BASE_RADII.length],
+  })),
+  ...TEXT_BUBBLES.map((t) => ({ kind: "text" as const, ...t })),
+];
+
 const SIZE_SCALE = 1.25;
 const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bulge
 
 // Motion tuning (per 60fps frame)
-const KICK = 1.4; // random jostling that drives the Brownian motion
+const KICK = 0.7; // random jostling that drives the Brownian motion
 const DRAG = 0.985;
 const SOFTNESS = 0.0045; // higher = firmer bounces, less squishing
-const MAX_SPEED = 9;
+const MAX_SPEED = 6;
+const ENTER_GRAVITY = 0.28; // downward pull during the initial drop-in
+const ENTER_MAX_SPEED = 8;
 
 // Scroll tuning
 const TRAVEL_VH = 220; // scroll distance of the whole transition
@@ -55,15 +114,25 @@ export default function Hero({ children }: { children: ReactNode }) {
     let last = performance.now();
     let frame = 0;
     const mouse = { x: -9999, y: -9999 };
-    const hovered = bubbles.map(() => false);
-    const lights = bubbles.map(() => ({ x: 0, y: 0 })); // -1..1, eased towards the pointer
+    const hovered = ITEMS.map(() => false);
+    const lights = ITEMS.map(() => ({ x: 0, y: 0 })); // -1..1, eased towards the pointer
 
     function poke(i: number, strength: number) {
       const b = balls[i];
       if (!reduced) pokeBubble(b.outline, Math.atan2(mouse.y - b.y, mouse.x - b.x), strength);
     }
 
-    const balls: Ball[] = bubbles.map(() => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, x0: 0, y0: 0, outline: newOutline() }));
+    const balls: Ball[] = ITEMS.map(() => ({
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: 0,
+      x0: 0,
+      y0: 0,
+      entered: reduced,
+      outline: newOutline(),
+    }));
 
     function resize() {
       width = stage.clientWidth;
@@ -75,7 +144,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       // size the bubbles so they fit the free area, keeping their proportions
-      const radii = balls.map((_, i) => BASE_RADII[i % BASE_RADII.length]);
+      const radii = ITEMS.map((item) => item.baseRadius);
       const free = width * (height - ceiling);
       const k = Math.min(
         1,
@@ -92,6 +161,27 @@ export default function Hero({ children }: { children: ReactNode }) {
 
     function drift(dt: number) {
       for (const b of balls) {
+        if (!b.entered) {
+          // initial entrance: fall down from above the viewport until inside the stage
+          b.vy = Math.min(b.vy + ENTER_GRAVITY * dt, ENTER_MAX_SPEED);
+          b.vx *= DRAG ** dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          const push = (overlap: number) => Math.max(overlap, 0) * SOFTNESS * 4 * dt;
+          b.vx += push(b.r - b.x) - push(b.x + b.r - width);
+          b.x = clamp(b.x, b.r * 0.9, width - b.r * 0.9);
+          b.vy -= push(b.y + b.r - height);
+          if (b.y > height - b.r * 0.9) b.y = height - b.r * 0.9;
+
+          if (b.y >= ceiling + b.r * 1.05) {
+            b.entered = true;
+            b.vx += (Math.random() - 0.5) * KICK * 2;
+            b.vy = clamp(b.vy, -MAX_SPEED, MAX_SPEED);
+          }
+          continue;
+        }
+
         if (!reduced) {
           b.vx += (Math.random() - 0.5) * KICK * Math.sqrt(dt);
           b.vy += (Math.random() - 0.5) * KICK * Math.sqrt(dt);
@@ -124,6 +214,8 @@ export default function Hero({ children }: { children: ReactNode }) {
         for (let j = i + 1; j < balls.length; j++) {
           const a = balls[i];
           const c = balls[j];
+          // avoid pushing bubbles back up while both are still above the top edge
+          if ((!a.entered && a.y + a.r <= 0) || (!c.entered && c.y + c.r <= 0)) continue;
           const dx = c.x - a.x;
           const dy = c.y - a.y;
           const dist = Math.hypot(dx, dy) || 1;
@@ -144,7 +236,7 @@ export default function Hero({ children }: { children: ReactNode }) {
         { nx: 1, ny: 0, h: width - b.x },
         { nx: 0, ny: 1, h: height - b.y },
       ];
-      if (!falling) list.push({ nx: 0, ny: -1, h: b.y - ceiling });
+      if (!falling && b.entered) list.push({ nx: 0, ny: -1, h: b.y - ceiling });
       for (const c of balls) {
         if (c === b) continue;
         const dx = c.x - b.x;
@@ -169,7 +261,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       const fall = clamp((p - FALL_START) / (POP_AT - FALL_START));
 
       // break loose: remember where each bubble was, then let gravity take over
-      if (fall > 0 && !falling) balls.forEach((b) => ((b.x0 = b.x), (b.y0 = b.y)));
+      if (fall > 0 && !falling) balls.forEach((b) => ((b.entered = true), (b.x0 = b.x), (b.y0 = b.y)));
       if (fall === 0 && falling) balls.forEach((b) => ((b.x = b.x0), (b.y = b.y0), (b.vx = b.vy = 0)));
       falling = fall > 0;
 
@@ -247,11 +339,24 @@ export default function Hero({ children }: { children: ReactNode }) {
     }
 
     resize();
-    // start spread across the free area
-    balls.forEach((b, i) => {
-      b.x = clamp((width * (i + 0.5)) / balls.length, b.r, width - b.r);
-      b.y = clamp(ceiling + (height - ceiling) * (i % 2 ? 0.7 : 0.35), ceiling + b.r, height - b.r);
-    });
+    if (reduced) {
+      // reduced motion: start already spread across the free area
+      balls.forEach((b, i) => {
+        b.x = clamp((width * (i + 0.5)) / balls.length, b.r, width - b.r);
+        b.y = clamp(ceiling + (height - ceiling) * (i % 2 ? 0.7 : 0.35), ceiling + b.r, height - b.r);
+      });
+    } else {
+      // spawn above the top edge with staggered heights so they cascade in
+      const order = balls.map((_, i) => i).sort(() => Math.random() - 0.5);
+      order.forEach((idx, step) => {
+        const b = balls[idx];
+        const laneX = (width * (idx + 0.5)) / balls.length;
+        b.x = clamp(laneX + (Math.random() - 0.5) * 40, b.r, width - b.r);
+        b.y = -b.r - 24 - step * 80 - Math.random() * 40;
+        b.vx = (Math.random() - 0.5) * 1.2;
+        b.vy = 1.5;
+      });
+    }
     frame = requestAnimationFrame(tick);
 
     const move = (e: PointerEvent) => {
@@ -288,17 +393,14 @@ export default function Hero({ children }: { children: ReactNode }) {
       <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,#FDF8EC,var(--color-cream))]">
         <div ref={textRef} className="relative z-10 pointer-events-none pt-28 pb-6 text-center px-6">
           <h1 className="text-[clamp(32px,10vw,54px)] mt-2">Wealth & Health</h1>
-          <p className="text-ink/60 text-sm mt-3 whitespace-pre-line leading-relaxed">
-            {`Creating wealth builds financial freedom, while maintaining good health brings happiness and energy. Both are essential for living a successful, balanced, and fulfilling life.\n\nHow to Maintain Good Health – Prevention Is Better Than Cure\nMaintain good health through balanced meals, regular exercise, sufficient sleep, and routine check-ups. Prevention today supports a healthier future.`}
-          </p>
           <div className="text-xl mt-4">Here are some choices:</div>
         </div>
 
         <div ref={layerRef} className="absolute inset-0 z-20 [&>div]:pointer-events-none">
           {/* shadows first, so none is painted over a neighbouring bubble */}
-          {bubbles.map((bubble, i) => (
+          {ITEMS.map((item, i) => (
             <span
-              key={bubble.id}
+              key={item.id}
               ref={(el) => {
                 shadowRefs.current[i] = el;
               }}
@@ -306,29 +408,45 @@ export default function Hero({ children }: { children: ReactNode }) {
               aria-hidden="true"
             />
           ))}
-          {bubbles.map((bubble, i) => (
+          {ITEMS.map((item, i) => (
             <div
-              key={bubble.id}
+              key={item.id}
               ref={(el) => {
                 ballRefs.current[i] = el;
               }}
               className="absolute top-0 left-0 will-change-transform"
             >
-              <Link href={bubble.href} className="bubble" aria-label={`Open ${bubble.title}`}>
-                <span className="bubble-face">
-                  <img src={bubble.image} alt="" className="bubble-image" />
-                  <span className="bubble-lens" aria-hidden="true" />
-                  <span className="bubble-film" aria-hidden="true" />
-                  <span className="bubble-shine" aria-hidden="true" />
-                  <span className="bubble-content">
-                    <span className="bubble-title">{bubble.title}</span>
-                    {bubble.subtitle && <span className="bubble-subtitle">{bubble.subtitle}</span>}
+              {item.kind === "image" ? (
+                <Link href={item.href} className="bubble" aria-label={`Open ${item.title}`}>
+                  <span className="bubble-face">
+                    <img src={item.image} alt="" className="bubble-image" />
+                    <span className="bubble-lens" aria-hidden="true" />
+                    <span className="bubble-film" aria-hidden="true" />
+                    <span className="bubble-shine" aria-hidden="true" />
+                    <span className="bubble-content">
+                      <span className="bubble-title">{item.title}</span>
+                      {item.subtitle && <span className="bubble-subtitle">{item.subtitle}</span>}
+                    </span>
                   </span>
-                </span>
-                <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible pointer-events-none" aria-hidden="true">
-                  <path className="bubble-rim" />
-                </svg>
-              </Link>
+                  <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible pointer-events-none" aria-hidden="true">
+                    <path className="bubble-rim" />
+                  </svg>
+                </Link>
+              ) : (
+                <div className={`bubble bubble-text bubble-text-${item.tone}`}>
+                  <span className="bubble-face">
+                    <span className="bubble-lens" aria-hidden="true" />
+                    <span className="bubble-film" aria-hidden="true" />
+                    <span className="bubble-shine" aria-hidden="true" />
+                    <span className={item.isHeading ? "bubble-text-copy bubble-text-heading" : "bubble-text-copy"}>
+                      {item.text}
+                    </span>
+                  </span>
+                  <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible pointer-events-none" aria-hidden="true">
+                    <path className="bubble-rim" />
+                  </svg>
+                </div>
+              )}
             </div>
           ))}
         </div>
