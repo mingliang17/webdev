@@ -20,18 +20,18 @@ export default function Newsletter() {
 
       {/* add further Contact content inside this wrapper */}
       <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">
-      <div className="w-full max-w-[640px] mx-auto text-center px-8">
-        <div className="eyebrow text-black opacity-100!">Make your choices</div>
-        <h2 className="text-[clamp(30px,4.4vw,46px)] my-3.5 mb-7.5">
-          Be first to taste what&apos;s next.
-        </h2>
+      <div className="w-full mx-auto text-center px-8">
+        <div className="thickeyebrow text-gray-700 opacity-100!">Creating wealth builds financial freedom.</div>
+        <div className="thickeyebrow text-gray-500 opacity-100!">Good health brings happiness and energy.</div>
+         <div className="thickeyebrow text-gray-700 opacity-100!">Together they develop a successful and fulfilling life.</div>
+        
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
             setSubmitted(true);
           }}
-          className="flex gap-2.5 max-w-[420px] mx-auto flex-wrap justify-center"
+          className="flex gap-2.5 max-w-[420px] mx-auto flex-wrap justify-center mt-6"
         >
           <input
             type="email"
@@ -43,7 +43,7 @@ export default function Newsletter() {
             type="submit"
             className="px-6 py-3.5 rounded-full bg-citrus text-black font-semibold text-sm transition-transform duration-300 ease-brand hover:-translate-y-0.5 hover:scale-102"
           >
-            {submitted ? "You're in ✓" : "Sign up"}
+            {submitted ? "Submitted ✓" : "Sign up"}
           </button>
         </form>
       </div>

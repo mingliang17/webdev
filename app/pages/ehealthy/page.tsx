@@ -71,7 +71,6 @@ type FloatItem = {
   drift: number;
   kind: "bean" | "leaf" | "orb";
 };
-/** [base, random span] ranges for each kind of floating item. */
 const FIELD = [
   { kind: "bean", idBase: 0, count: 12, size: [14, 26], opacity: [0.06, 0.06], duration: [16, 16], delay: -24, drift: [4, 8], spin: true },
   { kind: "leaf", idBase: 100, count: 8, size: [20, 36], opacity: [0.04, 0.05], duration: [20, 18], delay: -30, drift: [6, 10], spin: true },
@@ -330,7 +329,6 @@ function ProductLayout({
 // =============================================================================
 // PRODUCTS
 // =============================================================================
-/** Accent classes, written out in full so Tailwind can find them. */
 const SAGE = { zh: "text-[#5B7B5E]", price: "text-[#231A14]", dot: "bg-[#5B7B5E]", quote: "border-[#5B7B5E]/30" };
 const GOLD = { zh: "text-[#B8863B]", price: "text-[#B8863B]", dot: "bg-[#B8863B]", quote: "border-[#B8863B]/30" };
 
@@ -553,7 +551,7 @@ export default function BubbleTwoPage() {
             }`}
         >
           <div
-            className={`relative w-full max-w-5xl bg-[#140F13] rounded-3xl overflow-hidden border border-white/15 shadow-[0_40px_120px_-40px_rgba(232,83,107,0.4)] transition-all duration-300 ease-out ${isExiting ? "scale-95 opacity-0" : "scale-100 opacity-100"
+            className={`relative mx-auto w-fit max-w-[95vw] max-h-[90vh] bg-[#140F13] rounded-3xl overflow-hidden border border-white/15 shadow-[0_40px_120px_-40px_rgba(232,83,107,0.4)] transition-all duration-300 ease-out ${isExiting ? "scale-95 opacity-0" : "scale-100 opacity-100"
               }`}
           >
             <div className="absolute top-4 left-4 z-10 flex items-center gap-2 rounded-full bg-black/60 backdrop-blur px-3 py-1.5 font-mono text-[10px] tracking-widest uppercase text-[#FBF7F1]/80">
@@ -574,13 +572,13 @@ export default function BubbleTwoPage() {
               playsInline
               controls
               onEnded={handleClose}
-              className="w-full aspect-video object-cover max-h-[80vh] bg-black"
+              className="block mx-auto max-w-full max-h-[80vh] w-auto h-auto bg-black"
               poster="/images/bubbles/bubble_2.png"
             >
               <source src="/video/coffee/coffee.mp4" type="video/mp4" />
               Your browser does not support the video tag.
             </video>
-            <div className="p-4 bg-[#100B10] flex items-center justify-between border-t border-white/10">
+            <div className="p-4 bg-[#100B10] flex items-center justify-between gap-4 border-t border-white/10">
               <span className="text-[11px] font-mono tracking-widest uppercase text-[#F4A3B0]">Mixed Video</span>
               <span className="text-[11px] font-mono text-[#FBF7F1]/50">Auto-closes when finished</span>
             </div>

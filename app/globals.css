@@ -105,6 +105,15 @@ h3,
   opacity: 0.6;
 }
 
+.thickeyebrow {
+  font-family: var(--font-mono);
+  font-size: 36px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  font-weight: 700;
+}
+
 .hero-title {
   font-size: clamp(64px, min(24vw, 30svh), 260px);
   font-weight: 800;

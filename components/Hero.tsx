@@ -26,7 +26,6 @@ type Ball = {
   r: number;
   x0: number;
   y0: number;
-  entered: boolean;
   outline: Outline;
 };
 
@@ -34,20 +33,14 @@ const BASE_RADII = [260, 260, 260, 150, 150];
 const TEXT_BUBBLES: TextBubble[] = [
   {
     id: "text-1",
-    text: "Creating wealth builds financial freedom, while maintaining good health brings happiness and energy. Both are essential for living a successful, balanced, and fulfilling life.",
+    text: "The Immune System is the Best Doctor of the Human Body",
     baseRadius: 175,
     tone: "sun",
   },
-  {
-    id: "text-2",
-    text: "How to Maintain Good Health – Prevention Is Better Than Cure",
-    baseRadius: 120,
-    tone: "citrus",
-    isHeading: true,
-  },
+
   {
     id: "text-3",
-    text: "Maintain good health through balanced meals, regular exercise, sufficient sleep, and routine check-ups. Prevention today supports a healthier future.",
+    text: "Prevention Is Better Than Cure. \n 预防胜于治疗",
     baseRadius: 165,
     tone: "lime",
   },
@@ -71,13 +64,11 @@ const BOX = 0.9; // bubble radius as a share of its DOM box, leaving room to bul
 
 // Motion tuning (per 60fps frame)
 const BALL_SPEED = 1.5; // constant travel speed once the billiard motion starts (slowed)
-const WALL_BOUNCE = 1; // perfect reflection off the container walls
-const SOFTNESS = 0.005; // higher = firmer bounces, less squishing
-const MAX_SPEED = 6; // ceiling so collisions can't run away
-const ENTER_GRAVITY = 0.25; // downward pull during the initial drop-in (slowed)
-const ENTER_MAX_SPEED = 3.5; // cap on fall speed during entrance (slowed)
-const COVERAGE = 0.3; // before SIZE_SCALE: leaves room to roam and to land without overlapping
-
+const GAP = 8; // clear space kept between bubbles, enough to cover their slight wobble
+const COVERAGE = 0.3; // before SIZE_SCALE: share of the screen the bubbles aim to fill
+const ENTER_TIME = 1400; // ms each bubble takes to drop in (unused by gravity drop, kept for reference)
+const ENTER_STAGGER = 110; // ms between one bubble starting to drop and the next
+const GRAVITY = 0.06; // px per 16.67ms² for the drop-in; lower = slower fall
 // Scroll tuning
 const TRAVEL_VH = 260; // scroll distance of the whole transition (longer = slower)
 const FALL_START = 0.12; // progress at which the bubbles break loose
@@ -113,6 +104,10 @@ export default function Hero({ children }: { children: ReactNode }) {
     let height = 0;
     let falling = false;
     let releaseOrder: number[] = [];
+    let spots: { x: number; y: number }[] = []; // where the drop-in ends
+    let ranks: number[] = []; // lowest spot first
+    let introTime = 0; // ms of drop-in played so far
+    let introDone = reduced;
     let poppedAt = 0;
     let drops: ReturnType<typeof makeSplatter> = [];
     let last = performance.now();
@@ -134,7 +129,6 @@ export default function Hero({ children }: { children: ReactNode }) {
       r: 0,
       x0: 0,
       y0: 0,
-      entered: reduced,
       outline: newOutline(),
     }));
 
@@ -159,121 +153,207 @@ export default function Hero({ children }: { children: ReactNode }) {
         // text bubbles have a minimum size, so their words still fit on phones
         const floor = ITEMS[i].kind === "text" ? 0.48 : 0;
         b.r = radii[i] * Math.min(Math.max(k * SIZE_SCALE, floor), fitCap);
+      });
+
+      // shrink until every bubble has its own place on screen
+      let packed = pack();
+      while (!packed) {
+        balls.forEach((b) => (b.r *= 0.96));
+        packed = pack();
+      }
+      spots = packed;
+      ranks = lowestFirst(spots.map((spot) => spot.y));
+      balls.forEach((b, i) => {
         const el = ballRefs.current[i]!;
         el.style.width = el.style.height = `${(b.r * 2) / BOX}px`;
       });
+
+      // the new size may leave bubbles touching, so move them apart
+      if (falling) {
+        const starts = balls.map((b) => ({ x: b.x0, y: b.y0, r: b.r }));
+        const fixed = separate(starts) ? starts : spots;
+        fixed.forEach((start, i) => ((balls[i].x0 = start.x), (balls[i].y0 = start.y)));
+      } else if (introDone && !separate(balls)) {
+        balls.forEach((b, i) => ((b.x = spots[i].x), (b.y = spots[i].y)));
+      }
     }
 
-    // Order exit releases lowest-first so bottom bubbles clear out ahead of upper ones.
-    function computeReleaseOrder() {
-      const order = new Array<number>(balls.length).fill(0);
-      balls
-        .map((_, i) => i)
-        .sort((i, j) => balls[j].y0 - balls[i].y0)
-        .forEach((idx, rank) => {
-          order[idx] = rank;
-        });
-      return order;
+    // Finds a resting place for every bubble with no two touching, filling from
+    // the bottom up. Returns null if they cannot all fit at their current size.
+    function pack() {
+      const placed: { x: number; y: number }[] = [];
+      const done: number[] = [];
+      const biggestFirst = balls.map((_, i) => i).sort((i, j) => balls[j].r - balls[i].r);
+
+      for (const i of biggestFirst) {
+        const { r } = balls[i];
+        const lane = (width * (i + 0.5)) / balls.length;
+        const max = Math.max(width - r, r);
+        let best = { x: r, y: -Infinity };
+        for (let step = 0; step <= 200; step++) {
+          const x = r + ((max - r) * step) / 200;
+          let y = height - r;
+          for (const j of done) {
+            const reach = r + balls[j].r + GAP;
+            const dx = x - placed[j].x;
+            if (Math.abs(dx) < reach) y = Math.min(y, placed[j].y - Math.sqrt(reach * reach - dx * dx));
+          }
+          if (y > best.y + 1 || (y > best.y - 1 && Math.abs(x - lane) < Math.abs(best.x - lane))) best = { x, y };
+        }
+        if (best.y - r < 0 || r * 2 > width) return null;
+        placed[i] = best;
+        done.push(i);
+      }
+      return placed;
     }
 
-    // Entrance fall followed by constant-velocity billiard motion per bubble.
+    // Moves overlapping bubbles apart while keeping them on screen.
+    // Returns false if they are too jammed to separate.
+    function separate(list: { x: number; y: number; r: number }[]) {
+      for (let pass = 0; pass < 100; pass++) {
+        for (const b of list) {
+          b.x = clamp(b.x, b.r, width - b.r);
+          b.y = clamp(b.y, b.r, height - b.r);
+        }
+        let worst = 0;
+        for (let i = 0; i < list.length; i++) {
+          for (let j = i + 1; j < list.length; j++) {
+            const a = list[i];
+            const c = list[j];
+            const dx = c.x - a.x;
+            const dy = c.y - a.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const overlap = a.r + c.r + GAP - dist;
+            if (overlap <= 0) continue;
+            worst = Math.max(worst, overlap);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            a.x -= (nx * overlap) / 2;
+            a.y -= (ny * overlap) / 2;
+            c.x += (nx * overlap) / 2;
+            c.y += (ny * overlap) / 2;
+          }
+        }
+        if (worst < 0.5) return true;
+      }
+      return false;
+    }
+
+    // Position of each value when sorted from largest (lowest on screen) down.
+    function lowestFirst(ys: number[]) {
+      const rank = new Array<number>(ys.length);
+      ys.map((_, i) => i)
+        .sort((i, j) => ys[j] - ys[i])
+        .forEach((i, n) => (rank[i] = n));
+      return rank;
+    }
+
+    // Each bubble drops under gravity from one screen-height above its resting
+    // spot. As soon as the lowest bubble touches the bottom of the screen,
+    // gravity is switched off and the bubbles start their billiard motion from
+    // wherever they currently are.
+    function stepIntro(elapsed: number) {
+      introTime += elapsed;
+      let lowestTouch = false;
+      balls.forEach((b, i) => {
+        const t0 = ranks[i] * ENTER_STAGGER; // ms before this bubble starts
+        const t = Math.max(0, introTime - t0) / 16.67; // frames since start
+        // 1/2 g t², capped at the bubble's resting position
+        const drop = 0.5 * GRAVITY * t * t;
+        b.x = spots[i].x;
+        b.y = Math.max(spots[i].y, spots[i].y - height + drop);
+        if (b.y + b.r >= height - 0.5) lowestTouch = true;
+      });
+
+      if (!lowestTouch) return;
+
+      introDone = true;
+      balls.forEach((b, i) => {
+        const heading = ((i + 0.5) / balls.length) * Math.PI * 2;
+        b.vx = Math.cos(heading) * BALL_SPEED;
+        b.vy = Math.sin(heading) * BALL_SPEED;
+      });
+    }
+
+    // Constant-speed billiard motion.
     function stepBubbles(dt: number) {
       for (let i = 0; i < balls.length; i++) {
         const b = balls[i];
-        if (!b.entered) {
-          // fall smoothly from above the top edge without ceiling clamping or teleporting
-          b.vy = Math.min(b.vy + ENTER_GRAVITY * dt, ENTER_MAX_SPEED);
-          b.vx *= 0.985 ** dt;
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
-          b.x = clamp(b.x, b.r, Math.max(width - b.r, b.r));
-
-          if (b.y >= b.r * 1.05 || b.y >= height - b.r) {
-            b.entered = true;
-            // switch into billiard motion with a downward-angled heading so it glides into view
-            const spread = ((i / balls.length) * 0.7 + 0.15) * Math.PI;
-            b.vx = Math.cos(spread) * BALL_SPEED;
-            b.vy = Math.sin(spread) * BALL_SPEED;
-          }
+        if (hovered[i]) {
+          b.vx = 0;
+          b.vy = 0;
           continue;
         }
-
         b.x += b.vx * dt;
         b.y += b.vy * dt;
-
-        // wall collisions (perfect reflection, keeping speed constant)
-        if (b.x - b.r < 0) {
-          b.x = b.r;
-          b.vx = Math.abs(b.vx) * WALL_BOUNCE;
-        } else if (b.x + b.r > width) {
-          b.x = width - b.r;
-          b.vx = -Math.abs(b.vx) * WALL_BOUNCE;
-        }
-        if (b.y - b.r < 0) {
-          b.y = b.r;
-          b.vy = Math.abs(b.vy) * WALL_BOUNCE;
-        } else if (b.y + b.r > height) {
-          b.y = height - b.r;
-          b.vy = -Math.abs(b.vy) * WALL_BOUNCE;
-        }
+        if (b.x - b.r < 0) b.vx = Math.abs(b.vx);
+        else if (b.x + b.r > width) b.vx = -Math.abs(b.vx);
+        if (b.y - b.r < 0) b.vy = Math.abs(b.vy);
+        else if (b.y + b.r > height) b.vy = -Math.abs(b.vy);
       }
 
-      // bubble-bubble elastic collisions (only between entered bubbles to avoid snapping entering ones)
+      // bounce off each other
       for (let i = 0; i < balls.length; i++) {
-        const a = balls[i];
-        if (!a.entered) continue;
         for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i];
           const c = balls[j];
-          if (!c.entered) continue;
           const dx = c.x - a.x;
           const dy = c.y - a.y;
           const dist = Math.hypot(dx, dy) || 1;
-          const overlap = a.r + c.r - dist;
-          if (overlap <= 0) continue;
-
+          if (dist >= a.r + c.r + GAP) continue;
           const nx = dx / dist;
           const ny = dy / dist;
-
-          // cap per-frame separation so newly entered bubbles glide apart smoothly
-          const corr = Math.min(overlap * 0.5, 4 * dt);
-          a.x -= nx * corr;
-          a.y -= ny * corr;
-          c.x += nx * corr;
-          c.y += ny * corr;
-
-          const rvx = c.vx - a.vx;
-          const rvy = c.vy - a.vy;
-          const vn = rvx * nx + rvy * ny;
+          const vn = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
           if (vn > 0) continue;
-
           a.vx += nx * vn;
           a.vy += ny * vn;
           c.vx -= nx * vn;
           c.vy -= ny * vn;
         }
       }
+      separate(balls);
 
-      // keep entered bubbles at constant target speed so energy stays stable
-      for (const b of balls) {
-        if (!b.entered) continue;
+      // keep a steady speed
+      for (let i = 0; i < balls.length; i++) {
+        if (hovered[i]) continue;
+        const b = balls[i];
         const speed = Math.hypot(b.vx, b.vy) || 1;
-        const scale = BALL_SPEED / speed;
-        b.vx = clamp(b.vx * scale, -MAX_SPEED, MAX_SPEED);
-        b.vy = clamp(b.vy * scale, -MAX_SPEED, MAX_SPEED);
+        b.vx *= BALL_SPEED / speed;
+        b.vy *= BALL_SPEED / speed;
       }
     }
 
+    // Straight down from where each bubble broke loose. Lower bubbles move first
+    // and each one stops on whatever is beneath it.
+    function stepFall(fall: number) {
+      const order = balls.map((_, i) => i).sort((i, j) => releaseOrder[i] - releaseOrder[j]);
+      order.forEach((i, rank) => {
+        const b = balls[i];
+        const t = clamp((fall - rank * 0.035) / (1 - rank * 0.035));
+        const floorY = Math.max(b.y0, height - b.r);
+        let y = b.y0 + (floorY - b.y0) * t * t;
+        for (const j of order.slice(0, rank)) {
+          const c = balls[j];
+          const reach = Math.min(b.r + c.r + GAP, Math.hypot(b.x0 - c.x0, b.y0 - c.y0));
+          const dx = b.x0 - c.x0;
+          if (Math.abs(dx) < reach) y = Math.min(y, c.y - Math.sqrt(reach * reach - dx * dx));
+        }
+        b.x = b.x0;
+        b.y = y;
+      });
+    }
+
     function contactsFor(b: Ball): Contact[] {
-      // keep falling entrance bubbles perfectly round with no negative-distance wall clipping
-      if (!falling && !b.entered) return [];
+      // bubbles still dropping in stay perfectly round
+      if (!falling && !introDone) return [];
       const list: Contact[] = [
         { nx: -1, ny: 0, h: Math.max(b.x, b.r * 0.96) },
         { nx: 1, ny: 0, h: Math.max(width - b.x, b.r * 0.96) },
         { nx: 0, ny: 1, h: Math.max(height - b.y, b.r * 0.96) },
       ];
-      if (!falling && b.entered) list.push({ nx: 0, ny: -1, h: Math.max(b.y, b.r * 0.96) });
+      if (!falling) list.push({ nx: 0, ny: -1, h: Math.max(b.y, b.r * 0.96) });
       for (const c of balls) {
-        if (c === b || (!falling && !c.entered)) continue;
+        if (c === b) continue;
         const dx = c.x - b.x;
         const dy = c.y - b.y;
         const d = Math.hypot(dx, dy) || 1;
@@ -297,33 +377,17 @@ export default function Hero({ children }: { children: ReactNode }) {
 
       // break loose: remember where each bubble was, then pull straight down to the bottom
       if (fall > 0 && !falling) {
-        balls.forEach((b) => ((b.entered = true), (b.x0 = b.x), (b.y0 = b.y)));
-        releaseOrder = computeReleaseOrder();
+        balls.forEach((b) => ((b.x0 = b.x), (b.y0 = b.y)));
+        releaseOrder = lowestFirst(balls.map((b) => b.y0));
       }
-      if (fall === 0 && falling) {
-        balls.forEach((b, i) => {
-          b.x = b.x0;
-          b.y = b.y0;
-          const angle = (i / balls.length) * Math.PI * 2 + Math.PI / 4;
-          b.vx = Math.cos(angle) * BALL_SPEED;
-          b.vy = Math.sin(angle) * BALL_SPEED;
-        });
-      }
+      // back at the top: carry on from where they left off
+      if (fall === 0 && falling) balls.forEach((b) => ((b.x = b.x0), (b.y = b.y0)));
       falling = fall > 0;
 
-      if (!falling) {
-        stepBubbles(dt);
-      } else if (!reduced) {
-        // release lowest bubbles first and pull every bubble straight down under gravity
-        if (releaseOrder.length !== balls.length) releaseOrder = computeReleaseOrder();
-        balls.forEach((b, i) => {
-          const delay = releaseOrder[i] * 0.035;
-          const t = clamp((fall - delay) / (1 - delay));
-          const floorY = Math.max(b.y0, height - b.r * 0.65);
-          b.x = b.x0;
-          b.y = b.y0 + (floorY - b.y0) * t * t;
-        });
-      }
+      if (falling) {
+        if (!reduced) stepFall(fall);
+      } else if (!introDone) stepIntro(dt * 16.67);
+      else if (!reduced) stepBubbles(dt);
 
       if (fall === 1 && !poppedAt) {
         poppedAt = now;
@@ -388,24 +452,11 @@ export default function Hero({ children }: { children: ReactNode }) {
     }
 
     resize();
-    if (reduced) {
-      // reduced motion: start already spread across the full page
-      balls.forEach((b, i) => {
-        b.x = clamp((width * (i + 0.5)) / balls.length, b.r, width - b.r);
-        b.y = clamp(height * (i % 2 ? 0.68 : 0.32), b.r, height - b.r);
-      });
-    } else {
-      // spawn above the top edge with staggered heights so they cascade in
-      const order = balls.map((_, i) => i).sort(() => Math.random() - 0.5);
-      order.forEach((idx, step) => {
-        const b = balls[idx];
-        const laneX = (width * (idx + 0.5)) / balls.length;
-        b.x = clamp(laneX + (Math.random() - 0.5) * 40, b.r, Math.max(width - b.r, b.r));
-        b.y = -b.r - 24 - step * 80 - Math.random() * 40;
-        b.vx = (Math.random() - 0.5) * 0.3;
-        b.vy = 1.5;
-      });
-    }
+    // reduced motion: start at rest, otherwise start just above the screen
+    balls.forEach((b, i) => {
+      b.x = spots[i].x;
+      b.y = spots[i].y - (reduced ? 0 : height);
+    });
     frame = requestAnimationFrame(tick);
 
     const move = (e: PointerEvent) => {
@@ -443,7 +494,7 @@ export default function Hero({ children }: { children: ReactNode }) {
           ref={labelRef}
           className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center text-ink/55 text-lg whitespace-nowrap"
         >
-          Here are some choices:
+          Click on the bubbles to explore more!
         </div>
 
         <div ref={titleRef} className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center text-center px-4">
