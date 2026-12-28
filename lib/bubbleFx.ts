@@ -12,28 +12,33 @@ export type Outline = { s: number[]; v: number[] };
 export const newOutline = (): Outline => ({ s: Array(POINTS).fill(1), v: Array(POINTS).fill(0) });
 
 /**
- * Flattens the outline against its contacts, bulges the free side to keep the
- * area roughly constant, and springs towards that shape so it wobbles on release.
- * Returns [x, y] offsets from the centre.
+ * Flattens the outline against its contacts and pushes the free side out so the
+ * enclosed area (the bubble's "volume") stays the same, then springs towards
+ * that shape. Returns [x, y] offsets from the centre.
  */
 export function shapeBubble(o: Outline, r: number, contacts: Contact[]): [number, number][] {
   const limit = COS.map((cos, i) =>
     Math.max(
-      0.85,
+      0.82,
       contacts.reduce((m, c) => {
         const d = cos * c.nx + SIN[i] * c.ny;
         return d > 0.01 ? Math.min(m, c.h / r / d) : m;
       }, 2),
     ),
   );
-  const lost = limit.reduce((sum, l) => sum + Math.max(1 - l, 0), 0) / POINTS;
+  // mean squared radius is proportional to area; 1 is the resting circle
+  const area = (s: number[]) => s.reduce((sum, v) => sum + v * v, 0) / POINTS;
+  let k = 1;
+  for (let n = 0; n < 4; n++) k /= Math.sqrt(area(limit.map((l) => Math.min(l, k))));
 
-  return o.s.map((s, i) => {
-    const target = Math.min(limit[i], 1 + lost * 0.2, 1.015);
-    o.v[i] = (o.v[i] + (target - s) * 0.32) * 0.55; // lower damping = firmer bubble
-    o.s[i] = Math.max(0.85, Math.min(s + o.v[i], limit[i], 1.018));
-    return [COS[i] * o.s[i] * r, SIN[i] * o.s[i] * r];
+  o.s.forEach((s, i) => {
+    o.v[i] = (o.v[i] + (Math.min(limit[i], k) - s) * 0.25) * 0.68; // higher = jellier
+    o.s[i] = Math.min(s + o.v[i], limit[i]);
   });
+  const fix = 1 / Math.sqrt(area(o.s));
+  o.s = o.s.map((s, i) => Math.min(s * fix, limit[i], 1.11));
+
+  return o.s.map((s, i) => [COS[i] * s * r, SIN[i] * s * r]);
 }
 
 /** Jelly wobble: squashes along `angle` and bulges across it. */

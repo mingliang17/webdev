@@ -14,9 +14,7 @@ export default function Newsletter() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <section className="relative min-h-[100svh] flex flex-col bg-[linear-gradient(160deg,var(--color-cream)_20%,#FFD3DF_60%,#FFA9C6)] text-black overflow-hidden pt-28">
-      <div className="absolute w-[420px] h-[420px] rounded-full blur-[70px] opacity-45 -top-24 -left-20 bg-guava animate-drift [animation-duration:20s]" />
-      <div className="absolute w-[380px] h-[380px] rounded-full blur-[70px] opacity-45 -bottom-30 -right-16 bg-lime animate-drift [animation-duration:20s] [animation-delay:-6s]" />
+    <section className="relative min-h-[100svh] flex flex-col bg-[linear-gradient(0deg,var(--color-cream),pink)] text-black overflow-hidden pt-28">
 
       {/* add further Contact content inside this wrapper */}
       <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">
