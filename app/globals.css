@@ -192,6 +192,7 @@ h3,
   cursor: pointer;
   container-type: inline-size;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .bubble-face {
@@ -258,10 +259,12 @@ h3,
   vector-effect: non-scaling-stroke;
 }
 
+@media (hover: hover) {
 .bubble:hover .bubble-rim,
 .bubble:focus-visible .bubble-rim {
   stroke: var(--color-citrus);
   stroke-width: 5px;
+}
 }
 
 .bubble-image {
@@ -274,11 +277,13 @@ h3,
   transition: opacity 0.45s var(--ease-brand), scale 0.6s var(--ease-brand);
 }
 
+@media (hover: hover) {
 .bubble:hover .bubble-image,
 .bubble:focus-visible .bubble-image {
   /* Keep the image visible at 50% opacity so it peeks through the text overlay */
   opacity: 0.5;
   scale: 1.08;
+}
 }
 
 /* Liquid glass surface (navbar) */
@@ -312,9 +317,11 @@ h3,
   transition: opacity 0.45s var(--ease-brand);
 }
 
+@media (hover: hover) {
 .bubble:hover .bubble-content,
 .bubble:focus-visible .bubble-content {
   opacity: 1;
+}
 }
 
 .bubble-title {
@@ -375,6 +382,21 @@ h3,
   background:
     radial-gradient(ellipse 20% 11% at var(--lx, 32%) var(--ly, 22%), #fff, rgb(255 255 255 / 0.4) 55%, transparent),
     radial-gradient(ellipse 40% 12% at 62% 90%, rgb(255 255 255 / 0.7), transparent);
+}
+
+/* Phones and tablets: live blur and blend layers inside moving, clipped
+   shapes are costly to repaint and a likely cause of flicker. */
+@media (hover: none), (pointer: coarse) {
+  .bubble-lens,
+  .bubble-film {
+    display: none;
+  }
+
+  .bubble-text .bubble-face {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(145deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.62) 45%, rgb(255 205 214 / 0.8));
+  }
 }
 
 .bubble-text-copy {

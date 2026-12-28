@@ -14,7 +14,7 @@ export default function Newsletter() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <section className="relative min-h-[100svh] flex flex-col bg-[linear-gradient(0deg,var(--color-cream),pink)] text-black overflow-hidden pt-28">
+    <section className="relative min-h-[100lvh] flex flex-col bg-[linear-gradient(0deg,var(--color-cream),pink)] text-black overflow-hidden pt-28">
 
       {/* add further Contact content inside this wrapper */}
       <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">

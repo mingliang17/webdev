@@ -72,9 +72,10 @@ const MAX_ENTRY_SPEED = 7; // speed cap when the drop turns into bouncing
 // Scroll tuning
 const TRAVEL_VH = 260; // scroll distance of the whole transition (longer = slower)
 const FALL_START = 0.12; // progress at which the bubbles break loose
-const POP_AT = 0.995; // burst as Contact reaches the top of the screen
-const CONTACT_DELAY = 900; // ms after the pop before Contact fades in
-const CONTACT_FADE = 800;
+const POP_AT = 0.97; // a little short of the end, so it is always reachable
+const FALL_FRAMES = 55; // shortest time for the full fall (about 0.9s at 60fps)
+const CONTACT_DELAY = 450; // ms after the pop before Contact fades in
+const CONTACT_FADE = 600;
 
 const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 
@@ -106,7 +107,9 @@ export default function Hero({ children }: { children: ReactNode }) {
     let releaseOrder: number[] = [];
     let spots: { x: number; y: number }[] = []; // where the drop-in ends
     let ranks: number[] = []; // lowest spot first
-    let introDone = reduced;
+    let introDone = false;
+    let fallNow = 0; // eases towards the scroll position so the fall is never skipped
+    const cruise = reduced ? BALL_SPEED * 0.4 : BALL_SPEED;
     let poppedAt = 0;
     let drops: ReturnType<typeof makeSplatter> = [];
     let last = performance.now();
@@ -154,7 +157,8 @@ export default function Hero({ children }: { children: ReactNode }) {
       balls.forEach((b, i) => {
         // text bubbles have a minimum size, so their words still fit on phones
         const floor = ITEMS[i].kind === "text" ? 0.48 : 0;
-        b.r = radii[i] * Math.min(Math.max(k * SIZE_SCALE, floor), fitCap);
+        const scale = width < 640 ? 1.05 : SIZE_SCALE;
+        b.r = radii[i] * Math.min(Math.max(k * scale, floor), fitCap);
       });
 
       // shrink until every bubble has its own place on screen
@@ -264,7 +268,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       introDone = true;
       balls.forEach((b, i) => {
         const heading = ((i + 0.5) / balls.length) * Math.PI * 2;
-        b.vx = Math.cos(heading) * BALL_SPEED;
+        b.vx = Math.cos(heading) * cruise;
         b.vy = Math.min(b.vy, MAX_ENTRY_SPEED);
       });
       first.y = height - first.r;
@@ -290,9 +294,9 @@ export default function Hero({ children }: { children: ReactNode }) {
         // ease towards the cruising speed once on screen
         if (!entering) {
           const speed = Math.hypot(b.vx, b.vy);
-          if (speed < 0.01) b.vx = BALL_SPEED;
+          if (speed < 0.01) b.vx = cruise;
           else {
-            const k = 1 + (BALL_SPEED / speed - 1) * Math.min(0.04 * dt, 1);
+            const k = 1 + (cruise / speed - 1) * Math.min(0.04 * dt, 1);
             b.vx *= k;
             b.vy *= k;
           }
@@ -385,7 +389,10 @@ export default function Hero({ children }: { children: ReactNode }) {
         return;
       }
       const p = progress();
-      const fall = clamp((p - FALL_START) / (POP_AT - FALL_START));
+      const target = clamp((p - FALL_START) / (POP_AT - FALL_START));
+      const step = dt / FALL_FRAMES;
+      fallNow += clamp(target - fallNow, -step, step);
+      const fall = fallNow;
 
       // break loose: remember where each bubble was, then pull straight down to the bottom
       if (fall > 0 && !falling) {
@@ -397,13 +404,13 @@ export default function Hero({ children }: { children: ReactNode }) {
       falling = fall > 0;
 
       if (falling) {
-        if (!reduced) stepFall(fall);
+        stepFall(fall);
       } else if (!introDone) stepIntro(dt);
-      else if (!reduced) stepBubbles(dt);
+      else stepBubbles(dt);
 
       if (fall === 1 && !poppedAt) {
         poppedAt = now;
-        drops = reduced ? [] : makeSplatter(balls, width, height);
+        drops = makeSplatter(balls, width, height);
       } else if (fall < 1) poppedAt = 0;
 
       balls.forEach((b, i) => {
@@ -446,7 +453,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       const hidden = poppedAt ? "hidden" : "visible";
 
       layer.style.visibility = hidden;
-      layer.style.opacity = String(reduced ? 1 - fall : 1);
+      layer.style.opacity = "1"; // hidden until the first positioned frame
       layer.style.pointerEvents = falling ? "none" : "auto";
       title.style.opacity = label.style.opacity = String(clamp(1 - fall * 2));
       contact.style.opacity = String(shown);
@@ -467,19 +474,24 @@ export default function Hero({ children }: { children: ReactNode }) {
     // start stacked above the screen (at rest for reduced motion)
     balls.forEach((b, i) => {
       b.x = spots[i].x;
-      b.y = spots[i].y - (reduced ? 0 : height + ranks[i] * b.r * 0.4);
+      b.y = spots[i].y - height - ranks[i] * b.r * 0.4;
     });
     frame = requestAnimationFrame(tick);
 
     const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       const rect = stage.getBoundingClientRect();
       mouse.x = e.clientX - rect.left;
       mouse.y = e.clientY - rect.top;
     };
     const leave = () => (mouse.x = mouse.y = -9999);
     const press = (e: PointerEvent) => {
-      move(e);
-      balls.forEach((b, i) => Math.hypot(mouse.x - b.x, mouse.y - b.y) < b.r && poke(i, 0.01));
+      const rect = stage.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      balls.forEach((b, i) => {
+        if (!reduced && Math.hypot(x - b.x, y - b.y) < b.r) pokeBubble(b.outline, Math.atan2(y - b.y, x - b.x), 0.01);
+      });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
@@ -500,7 +512,7 @@ export default function Hero({ children }: { children: ReactNode }) {
 
   return (
     <>
-    <section ref={sectionRef} className="relative" style={{ height: `calc(100svh + ${TRAVEL_VH}vh)` }}>
+    <section ref={sectionRef} className="relative" style={{ height: `calc(100svh + ${TRAVEL_VH}svh)` }}>
       <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,var(--color-cream),pink)]">
         <div
           ref={labelRef}
@@ -513,7 +525,7 @@ export default function Hero({ children }: { children: ReactNode }) {
           <h1 className="hero-title">Health is Wealth</h1>
         </div>
 
-        <div ref={layerRef} className="absolute inset-0 z-20 [&>div]:pointer-events-none">
+        <div ref={layerRef} className="absolute inset-0 z-20 opacity-0 [&>div]:pointer-events-none">
           {/* shadows first, so none is painted over a neighbouring bubble */}
           {ITEMS.map((item, i) => (
             <span
