@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { causticTile } from "@/lib/caustics";
+import ForestBackground from "@/components/ForestBackground";
 import { bubbles } from "@/lib/bubbles";
 import { newOutline, shapeBubble, pokeBubble, makeSplatter, drawSplatter, type Contact, type Outline } from "@/lib/bubbleFx";
 
@@ -74,8 +76,6 @@ const TRAVEL_VH = 260; // scroll distance of the whole transition (longer = slow
 const FALL_START = 0.12; // progress at which the bubbles break loose
 const POP_AT = 0.97; // a little short of the end, so it is always reachable
 const FALL_FRAMES = 55; // shortest time for the full fall (about 0.9s at 60fps)
-const CONTACT_DELAY = 450; // ms after the pop before Contact fades in
-const CONTACT_FADE = 600;
 
 const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 
@@ -100,6 +100,7 @@ export default function Hero({ children }: { children: ReactNode }) {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.parentElement!.style.setProperty("--caustic-tile", `url(${causticTile()})`);
 
     let width = 0;
     let height = 0;
@@ -108,6 +109,11 @@ export default function Hero({ children }: { children: ReactNode }) {
     let spots: { x: number; y: number }[] = []; // where the drop-in ends
     let ranks: number[] = []; // lowest spot first
     let introDone = false;
+    // waiting: title only, scroll locked. dropping: still locked. live: free.
+    let phase: "waiting" | "dropping" | "live" = "waiting";
+    let dropStart = 0;
+    let unlockedAt = 0;
+    let quietUntil = 0;
     let fallNow = 0; // eases towards the scroll position so the fall is never skipped
     const cruise = reduced ? BALL_SPEED * 0.4 : BALL_SPEED;
     let poppedAt = 0;
@@ -175,6 +181,8 @@ export default function Hero({ children }: { children: ReactNode }) {
         el.style.width = el.style.height = `${(b.r * 2) / BOX}px`;
       });
 
+      if (phase === "waiting") park();
+
       // the new size may leave bubbles touching, so move them apart
       if (falling) {
         const starts = balls.map((b) => ({ x: b.x0, y: b.y0, r: b.r }));
@@ -183,6 +191,45 @@ export default function Hero({ children }: { children: ReactNode }) {
       } else if (introDone && !separate(balls)) {
         balls.forEach((b, i) => ((b.x = spots[i].x), (b.y = spots[i].y)));
       }
+    }
+
+    function park() {
+      balls.forEach((b, i) => {
+        b.x = spots[i].x;
+        b.y = spots[i].y - height - b.r * (0.35 + ranks[i] * 0.4);
+        b.vx = b.vy = 0;
+      });
+    }
+
+    function lock(on: boolean) {
+      document.documentElement.style.overflow = on ? "hidden" : "";
+    }
+
+    function start() {
+      if (phase !== "waiting") return;
+      phase = "dropping";
+      dropStart = performance.now();
+    }
+
+    function release() {
+      phase = "live";
+      lock(false);
+      unlockedAt = quietUntil = performance.now() + 200;
+    }
+
+    // Skips the intro (Contact Us, a #contact link or a restored scroll position).
+    function skipIntro() {
+      if (!introDone) {
+        introDone = true;
+        balls.forEach((b, i) => {
+          const heading = ((i + 0.5) / balls.length) * Math.PI * 2;
+          b.x = spots[i].x;
+          b.y = spots[i].y;
+          b.vx = Math.cos(heading) * cruise;
+          b.vy = Math.sin(heading) * cruise;
+        });
+      }
+      release();
     }
 
     // Finds a resting place for every bubble with no two touching, filling from
@@ -403,10 +450,16 @@ export default function Hero({ children }: { children: ReactNode }) {
       if (fall === 0 && falling) balls.forEach((b) => ((b.x = b.x0), (b.y = b.y0)));
       falling = fall > 0;
 
-      if (falling) {
-        stepFall(fall);
-      } else if (!introDone) stepIntro(dt);
-      else stepBubbles(dt);
+      if (phase !== "live" && window.scrollY > 4) skipIntro();
+      // unlock once the first bubble has landed and every bubble is on screen
+      if (phase === "dropping") {
+        const allIn = balls.every((b) => b.y - b.r * (1 - SQUEEZE) >= -1);
+        if ((introDone && allIn) || now - dropStart > 6000) release();
+      }
+
+      if (falling) stepFall(fall);
+      else if (introDone) stepBubbles(dt);
+      else if (phase === "dropping") stepIntro(dt);
 
       if (fall === 1 && !poppedAt) {
         poppedAt = now;
@@ -448,8 +501,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       const age = poppedAt ? now - poppedAt : 0;
       // how far the reader has scrolled on past the top of Contact
       const beyond = Math.max(-contact.parentElement!.getBoundingClientRect().top, 0);
-      const past = beyond > height * 0.25;
-      const shown = poppedAt ? (past ? 1 : clamp((age - CONTACT_DELAY) / CONTACT_FADE)) : 0;
+      const shown = clamp((fall - 0.45) / 0.4);
       const hidden = poppedAt ? "hidden" : "visible";
 
       layer.style.visibility = hidden;
@@ -463,7 +515,7 @@ export default function Hero({ children }: { children: ReactNode }) {
       ctx.clearRect(0, 0, width, height);
       if (poppedAt) {
         // the splatter stays on screen, so fade it as the reader moves down
-        ctx.globalAlpha = (0.9 - shown * 0.35) * clamp(1 - beyond / (height * 0.4));
+        ctx.globalAlpha = 0.45 * clamp(1 - beyond / (height * 0.4));
         drawSplatter(ctx, drops, age);
       }
 
@@ -471,12 +523,39 @@ export default function Hero({ children }: { children: ReactNode }) {
     }
 
     resize();
-    // start stacked above the screen (at rest for reduced motion)
-    balls.forEach((b, i) => {
-      b.x = spots[i].x;
-      b.y = spots[i].y - height - ranks[i] * b.r * 0.4;
-    });
+    if (window.location.hash || window.scrollY > 4) skipIntro();
+    else lock(true);
     frame = requestAnimationFrame(tick);
+
+    // While locked, any attempt to scroll down starts the drop instead.
+    const block = (e: Event) => {
+      const now = performance.now();
+      // also swallow leftover trackpad momentum just after unlocking
+      const momentum = e.type === "wheel" && now < quietUntil && now - unlockedAt < 1200;
+      if (momentum) quietUntil = now + 180;
+      if (phase !== "live" || momentum) e.preventDefault();
+    };
+    const wheel = (e: WheelEvent) => {
+      block(e);
+      if (e.deltaY > 0) start();
+    };
+    let touchY = 0;
+    const touchStart = (e: TouchEvent) => (touchY = e.touches[0].clientY);
+    const touchMove = (e: TouchEvent) => {
+      block(e);
+      if (touchY - e.touches[0].clientY > 10) start();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (phase === "live") return;
+      const down = ["ArrowDown", "PageDown", "End", " "].includes(e.key);
+      if (down || ["ArrowUp", "PageUp", "Home"].includes(e.key)) e.preventDefault();
+      if (down) start();
+    };
+    label.addEventListener("click", start);
+    window.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("touchstart", touchStart, { passive: true });
+    window.addEventListener("touchmove", touchMove, { passive: false });
+    window.addEventListener("keydown", key);
 
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
@@ -502,6 +581,12 @@ export default function Hero({ children }: { children: ReactNode }) {
 
     return () => {
       cancelAnimationFrame(frame);
+      lock(false);
+      label.removeEventListener("click", start);
+      window.removeEventListener("wheel", wheel);
+      window.removeEventListener("touchstart", touchStart);
+      window.removeEventListener("touchmove", touchMove);
+      window.removeEventListener("keydown", key);
       observer.disconnect();
       stage.removeEventListener("pointermove", move);
       stage.removeEventListener("pointerdown", press);
@@ -512,17 +597,18 @@ export default function Hero({ children }: { children: ReactNode }) {
 
   return (
     <>
+    <ForestBackground />
     <section ref={sectionRef} className="relative" style={{ height: `calc(100svh + ${TRAVEL_VH}svh)` }}>
-      <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden bg-[linear-gradient(180deg,var(--color-cream),pink)]">
-        <div
-          ref={labelRef}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center text-ink/55 text-lg whitespace-nowrap"
-        >
-          Click on the bubbles to explore more!
+      <div ref={stageRef} className="sticky top-0 h-[100svh] w-full overflow-hidden">
+        <div ref={labelRef} className="absolute bottom-5 left-1/2 -translate-x-1/2 z-30">
+          <button type="button" className="intro-hint flex flex-col items-center gap-1 whitespace-nowrap text-lg text-cream">
+            Scroll to explore more
+            <span className="animate-bounce text-2xl" aria-hidden="true">↓</span>
+          </button>
         </div>
 
         <div ref={titleRef} className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center text-center px-4">
-          <h1 className="hero-title">Health is Wealth</h1>
+          <h1 className="hero-title intro-title">Health is Wealth</h1>
         </div>
 
         <div ref={layerRef} className="absolute inset-0 z-20 opacity-0 [&>div]:pointer-events-none">
@@ -550,6 +636,7 @@ export default function Hero({ children }: { children: ReactNode }) {
                   <span className="bubble-face">
                     <img src={item.image} alt="" className="bubble-image" />
                     <span className="bubble-lens" aria-hidden="true" />
+                    <span className="bubble-caustic" aria-hidden="true" />
                     <span className="bubble-film" aria-hidden="true" />
                     <span className="bubble-shine" aria-hidden="true" />
                     <span className="bubble-content">
@@ -565,6 +652,7 @@ export default function Hero({ children }: { children: ReactNode }) {
                 <div className={`bubble bubble-text bubble-text-${item.tone}`}>
                   <span className="bubble-face">
                     <span className="bubble-lens" aria-hidden="true" />
+                    <span className="bubble-caustic" aria-hidden="true" />
                     <span className="bubble-film" aria-hidden="true" />
                     <span className="bubble-shine" aria-hidden="true" />
                     <span

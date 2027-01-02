@@ -7,48 +7,64 @@ const SIN = ANGLES.map(Math.sin);
 
 /** A flat face: the outline may not pass distance `h` from the centre towards (nx, ny). */
 export type Contact = { nx: number; ny: number; h: number };
-export type Outline = { s: number[]; v: number[] };
-
-export const newOutline = (): Outline => ({ s: Array(POINTS).fill(1), v: Array(POINTS).fill(0) });
-
 /**
- * Flattens the outline against its contacts and pushes the free side out so the
- * enclosed area (the bubble's "volume") stays the same, then springs towards
- * that shape. Returns [x, y] offsets from the centre.
+ * The outline is a circle plus a few ringing "liquid drop" modes, so a touch
+ * anywhere reshapes the whole bubble. Each mode is [cos, sin, cosSpeed, sinSpeed].
  */
+export type Outline = { modes: number[][] };
+
+const ORDERS = [2, 3, 4]; // oval, triangular, square-ish
+const GAIN = [0.7, 0.35, 0.15]; // how strongly a contact excites each
+const STIFF = [0.035, 0.065, 0.1]; // higher orders wobble faster
+const DAMPING = 0.9; // nearer 1 = rings for longer
+
+export const newOutline = (): Outline => ({ modes: ORDERS.map(() => [0, 0, 0, 0]) });
+
+/** Returns [x, y] offsets from the centre. The enclosed area is always that of the resting circle. */
 export function shapeBubble(o: Outline, r: number, contacts: Contact[]): [number, number][] {
-  const limit = COS.map((cos, i) =>
-    Math.max(
-      0.82,
-      contacts.reduce((m, c) => {
-        const d = cos * c.nx + SIN[i] * c.ny;
-        return d > 0.01 ? Math.min(m, c.h / r / d) : m;
-      }, 2),
-    ),
-  );
-  // mean squared radius is proportional to area; 1 is the resting circle
-  const area = (s: number[]) => s.reduce((sum, v) => sum + v * v, 0) / POINTS;
-  let k = 1;
-  for (let n = 0; n < 4; n++) k /= Math.sqrt(area(limit.map((l) => Math.min(l, k))));
-
-  o.s.forEach((s, i) => {
-    o.v[i] = (o.v[i] + (Math.min(limit[i], k) - s) * 0.25) * 0.68; // higher = jellier
-    o.s[i] = Math.min(s + o.v[i], limit[i]);
+  o.modes.forEach((mode, k) => {
+    let a = 0;
+    let b = 0;
+    for (const c of contacts) {
+      const depth = Math.max(1 - c.h / r, 0);
+      const angle = ORDERS[k] * Math.atan2(c.ny, c.nx);
+      a -= depth * GAIN[k] * Math.cos(angle);
+      b -= depth * GAIN[k] * Math.sin(angle);
+    }
+    mode[2] = (mode[2] + (a - mode[0]) * STIFF[k]) * DAMPING;
+    mode[3] = (mode[3] + (b - mode[1]) * STIFF[k]) * DAMPING;
+    mode[0] = Math.max(-0.035, Math.min(mode[0] + mode[2], 0.035));
+    mode[1] = Math.max(-0.035, Math.min(mode[1] + mode[3], 0.035));
   });
-  const fix = 1 / Math.sqrt(area(o.s));
-  o.s = o.s.map((s, i) => Math.min(s * fix, limit[i], 1.11));
 
-  return o.s.map((s, i) => [COS[i] * s * r, SIN[i] * s * r]);
+  const raw = ANGLES.map((t) =>
+    o.modes.reduce((s, m, k) => s + m[0] * Math.cos(ORDERS[k] * t) + m[1] * Math.sin(ORDERS[k] * t), 1),
+  );
+  const limit = COS.map((cos, i) =>
+    contacts.reduce((min, c) => {
+      const d = cos * c.nx + SIN[i] * c.ny;
+      return d > 0.01 ? Math.min(min, Math.max(c.h / r / d, 0.82)) : min;
+    }, 1.11),
+  );
+  // flatten against contacts, then regrow the free side until the area is restored
+  let scale = 1;
+  let s = raw;
+  for (let n = 0; n < 4; n++) {
+    s = raw.map((v, i) => Math.min(v * scale, limit[i]));
+    scale /= Math.sqrt(s.reduce((sum, v) => sum + v * v, 0) / POINTS);
+  }
+  return s.map((v, i) => [COS[i] * v * r, SIN[i] * v * r]);
 }
 
 /** Jelly wobble: squashes along `angle` and bulges across it. */
 export function pokeBubble(o: Outline, angle: number, strength: number) {
-  ANGLES.forEach((a, i) => (o.v[i] -= strength * Math.cos(2 * (a - angle))));
+  o.modes[0][2] -= strength * Math.cos(2 * angle);
+  o.modes[0][3] -= strength * Math.sin(2 * angle);
 }
 
 type Drop = { x: number; y: number; tx: number; ty: number; size: number; color: string; drip: number };
 
-const COLORS = ["#FF6B35", "#FF4E86", "#C6E23D", "#FFC94D"];
+const COLORS = ["#CFF8FF", "#FFD6EE", "#DCFFD6", "#FFF4C9"];
 
 /** Each burst bubble throws liquid towards slightly random spots near the corners. */
 export function makeSplatter(bursts: { x: number; y: number }[], w: number, h: number): Drop[] {

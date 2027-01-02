@@ -14,14 +14,14 @@ export default function Newsletter() {
   const [submitted, setSubmitted] = useState(false);
 
   return (
-    <section className="relative min-h-[100lvh] flex flex-col bg-[linear-gradient(0deg,var(--color-cream),pink)] text-black overflow-hidden pt-28">
+    <section className="relative min-h-[100lvh] flex flex-col text-cream [text-shadow:0_1px_8px_rgb(0_20_18_/_0.7)] overflow-hidden pt-28">
 
       {/* add further Contact content inside this wrapper */}
       <div className="relative z-2 flex-1 flex flex-col justify-center pb-22">
       <div className="w-full mx-auto text-center px-8">
-        <div className="thickeyebrow text-gray-700 opacity-100!">Creating wealth builds financial freedom.</div>
-        <div className="thickeyebrow text-gray-500 opacity-100!">Good health brings happiness and energy.</div>
-         <div className="thickeyebrow text-gray-700 opacity-100!">Together they develop a successful and fulfilling life.</div>
+        <div className="thickeyebrow text-cream opacity-100!">Creating wealth builds financial freedom.</div>
+        <div className="thickeyebrow text-cream/75 opacity-100!">Good health brings happiness and energy.</div>
+         <div className="thickeyebrow text-cream opacity-100!">Together they develop a successful and fulfilling life.</div>
         
 
         <form
@@ -35,11 +35,11 @@ export default function Newsletter() {
             type="email"
             required
             placeholder="you@email.com"
-            className="flex-1 min-w-55 px-4.5 py-3.5 rounded-full border border-black/35 bg-white/50 text-black text-sm outline-none placeholder:text-black/50 transition-colors duration-300 ease-brand focus:border-citrus focus:bg-white/80"
+            className="flex-1 min-w-55 px-4.5 py-3.5 rounded-full border border-white/40 bg-white/15 text-cream text-sm outline-none placeholder:text-cream/70 transition-colors duration-300 ease-brand focus:border-citrus focus:bg-white/25"
           />
           <button
             type="submit"
-            className="px-6 py-3.5 rounded-full bg-citrus text-black font-semibold text-sm transition-transform duration-300 ease-brand hover:-translate-y-0.5 hover:scale-102"
+            className="px-6 py-3.5 rounded-full bg-citrus text-black [text-shadow:none] font-semibold text-sm transition-transform duration-300 ease-brand hover:-translate-y-0.5 hover:scale-102"
           >
             {submitted ? "Submitted ✓" : "Sign up"}
           </button>
@@ -47,7 +47,7 @@ export default function Newsletter() {
       </div>
       </div>
 
-      <div className="relative z-2 overflow-hidden border-y border-black/15 py-4">
+      <div className="relative z-2 overflow-hidden border-y border-white/20 py-4">
         <div className="flex gap-10 whitespace-nowrap w-max animate-marquee">
           {[...marqueeItems, ...marqueeItems].map((item, i) => (
             <span
@@ -60,7 +60,7 @@ export default function Newsletter() {
         </div>
       </div>
 
-      <footer className="relative z-2 w-full max-w-[1180px] mx-auto px-8 border-t border-black/15 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-black">
+      <footer className="relative z-2 w-full max-w-[1180px] mx-auto px-8 border-t border-white/20 py-6.5 flex justify-between items-center flex-wrap gap-3 text-[12.5px] text-cream">
         <span>© 2026 Bepearls Enterprise</span>
         <div className="flex gap-4.5">
           <a href="#" className="hover:underline">Instagram</a>

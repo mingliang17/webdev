@@ -199,8 +199,32 @@ h3,
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: var(--color-ink-2);
   pointer-events: auto; /* hit area follows the clipped bubble shape */
+}
+
+/* ---- Soap bubble tuning: 0 = off, 1 = strongest ---- */
+:root {
+  --soap-iridescence: 0.22; /* rainbow film */
+  --soap-reflection: 0.35; /* window highlights */
+  --soap-refraction: 0.15; /* bending of the picture at the edge */
+  --soap-clear: 0.2; /* how see-through picture edges are */
+  --soap-shadow: 0.15;
+  --soap-caustics: 0.3; /* moving web of light on each bubble */
+  --text-bubble-opacity: 0.72;
+  --forest-blur: 2px;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* pages with the forest: it sits behind everything, including the scrollbar gutter */
+html:has(.forest) {
+  background: #0f3b36;
+}
+
+html:has(.forest) body {
+  background: transparent;
 }
 
 .bubble-shadow {
@@ -209,53 +233,100 @@ h3,
   left: 0;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(closest-side, rgb(18 33 27 / 0.42) 55%, rgb(18 33 27 / 0.16) 80%, transparent);
+  background: radial-gradient(closest-side, rgb(0 16 14 / var(--soap-shadow)) 55%, transparent);
 }
 
-/* liquid glass: a soft refracting edge over the picture */
 .bubble-lens,
+.bubble-caustic,
 .bubble-film,
 .bubble-shine {
   position: absolute;
-  inset: 5%; /* the resting circle; the rest of the box is room to bulge */
-  border-radius: 50%;
+  inset: 0; /* the resting rim sits at 90% of the box */
   pointer-events: none;
+}
+
+.bubble-caustic {
+  background-image: var(--caustic-tile);
+  background-size: 70% 70%;
+  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3) 30%, #000 90%);
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.3) 30%, #000 90%);
+  mix-blend-mode: screen;
+  opacity: var(--soap-caustics);
+  animation: causticDrift 14s linear infinite;
+}
+
+@keyframes causticDrift {
+  to {
+    background-position: 140% 70%;
+  }
 }
 
 .bubble-lens {
   inset: 0;
-  -webkit-backdrop-filter: blur(3px) saturate(1.3) brightness(1.02);
-  backdrop-filter: blur(3px) saturate(1.3) brightness(1.02);
-  -webkit-mask-image: radial-gradient(closest-side, transparent 76%, #000 94%);
-  mask-image: radial-gradient(closest-side, transparent 76%, #000 94%);
+  -webkit-backdrop-filter: blur(calc(var(--soap-refraction) * 16px)) saturate(calc(1 + var(--soap-refraction) * 2)) brightness(calc(1 + var(--soap-refraction) / 2));
+  backdrop-filter: blur(calc(var(--soap-refraction) * 16px)) saturate(calc(1 + var(--soap-refraction) * 2)) brightness(calc(1 + var(--soap-refraction) / 2));
+  -webkit-mask-image: radial-gradient(closest-side, transparent 72%, #000 92%);
+  mask-image: radial-gradient(closest-side, transparent 72%, #000 92%);
 }
 
-/* thin-film iridescence around the rim */
+/* swirling thin-film colours, strongest at the rim */
 .bubble-film {
-  background: conic-gradient(from 20deg, #7df9ff, #ff9ad5, #ffe27a, #b5ff8a, #9db4ff, #7df9ff);
-  -webkit-mask-image: radial-gradient(closest-side, transparent 78%, #000);
-  mask-image: radial-gradient(closest-side, transparent 78%, #000);
+  background: conic-gradient(#7df9ff, #c59bff, #ff9ad5, #ffe27a, #b5ff8a, #7df9ff, #ff9ad5, #ffe27a, #7df9ff);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 50%, rgb(0 0 0 / 0.35) 72%, #000 90%);
+  mask-image: radial-gradient(closest-side, transparent 50%, rgb(0 0 0 / 0.35) 72%, #000 90%);
   mix-blend-mode: screen;
-  opacity: 0.2;
+  opacity: var(--soap-iridescence);
+  animation: soapSwirl 22s linear infinite;
 }
 
-/* sphere shading: highlight, bounced light and a darkened far side */
+/* reflections: a curved "window" top left and its echo bottom right */
 .bubble-shine {
+  opacity: var(--soap-reflection);
   background:
-    radial-gradient(ellipse 16% 10% at var(--lx, 32%) var(--ly, 26%), rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.2) 50%, transparent),
-    radial-gradient(ellipse 45% 30% at var(--lx, 32%) var(--ly, 26%), rgb(255 255 255 / 0.12), transparent),
-    radial-gradient(ellipse 45% 14% at 62% 91%, rgb(255 255 255 / 0.22), transparent),
-    radial-gradient(circle at var(--lx, 32%) var(--ly, 26%), transparent 52%, rgb(10 20 16 / 0.3) 96%);
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.28),
-    inset 6px 8px 18px rgb(255 255 255 / 0.1),
-    inset -10px -14px 30px rgb(10 20 16 / 0.2);
+    radial-gradient(ellipse 17% 9% at var(--lx, 32%) var(--ly, 22%), #fff 30%, transparent),
+    radial-gradient(circle 4% at calc(var(--lx, 32%) - 11%) calc(var(--ly, 22%) + 13%), #fff 40%, transparent),
+    radial-gradient(ellipse 30% 9% at 64% 88%, rgb(255 255 255 / 0.8), transparent);
+}
+
+/* light from above and shade underneath, plus a coloured glow inside the rim */
+.bubble-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgb(225 255 245 / 0.7), transparent 38%, transparent 62%, rgb(0 25 30 / 0.9)),
+    radial-gradient(closest-side, transparent 66%, rgb(190 245 255 / 0.7) 89%, transparent);
+}
+
+@keyframes soapSwirl {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.intro-title {
+  color: var(--color-cream) !important;
+  text-shadow: 0 4px 30px rgb(0 20 18 / 0.6);
+  animation: introRise 1.2s var(--ease-brand) both;
+}
+
+.intro-hint {
+  cursor: pointer;
+  text-shadow: 0 1px 8px rgb(0 20 18 / 0.8);
+  animation: introRise 1s 0.9s var(--ease-brand) both;
+}
+
+@keyframes introRise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
 }
 
 .bubble-rim {
   fill: none;
-  stroke: rgb(255 255 255 / 0.35);
-  stroke-width: 2px;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 
@@ -273,6 +344,8 @@ h3,
   width: 100%;
   height: 100%;
   object-fit: cover;
+  -webkit-mask-image: radial-gradient(closest-side, #000 60%, rgb(0 0 0 / calc(1 - var(--soap-clear))) 92%);
+  mask-image: radial-gradient(closest-side, #000 60%, rgb(0 0 0 / calc(1 - var(--soap-clear))) 92%);
   transform: translate(var(--px, 0), var(--py, 0)) scale(1.12);
   transition: opacity 0.45s var(--ease-brand), scale 0.6s var(--ease-brand);
 }
@@ -355,47 +428,29 @@ h3,
   stroke-width: 2.5px;
 }
 
-/* clear liquid glass: the page behind shows through, blurred and saturated */
+/* text bubbles: milky film, solid enough to read against the scene */
 .bubble-text .bubble-face {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 15%;
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.14) 45%, rgb(255 192 203 / 0.28));
-  -webkit-backdrop-filter: blur(10px) saturate(1.8) brightness(1.06);
-  backdrop-filter: blur(10px) saturate(1.8) brightness(1.06);
+  background: radial-gradient(circle closest-side, rgb(236 252 250 / var(--text-bubble-opacity)) 60%, rgb(190 232 235 / var(--text-bubble-opacity)));
 }
 
 .bubble-text .bubble-lens {
   display: none;
 }
 
-.bubble-text .bubble-film {
-  opacity: 0.55;
-}
-
-.bubble-text .bubble-shine {
-  box-shadow:
-    inset 0 0 0 1.5px rgb(255 255 255 / 0.85),
-    inset 10px 12px 24px rgb(255 255 255 / 0.65),
-    inset -10px -14px 28px rgb(255 105 150 / 0.22);
-  background:
-    radial-gradient(ellipse 20% 11% at var(--lx, 32%) var(--ly, 22%), #fff, rgb(255 255 255 / 0.4) 55%, transparent),
-    radial-gradient(ellipse 40% 12% at 62% 90%, rgb(255 255 255 / 0.7), transparent);
-}
-
-/* Phones and tablets: live blur and blend layers inside moving, clipped
-   shapes are costly to repaint and a likely cause of flicker. */
+/* Phones and tablets: skip the costly live blur and blending, to avoid flicker. */
 @media (hover: none), (pointer: coarse) {
-  .bubble-lens,
-  .bubble-film {
+  .bubble-lens {
     display: none;
   }
 
-  .bubble-text .bubble-face {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: linear-gradient(145deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.62) 45%, rgb(255 205 214 / 0.8));
+  .bubble-caustic,
+  .bubble-film {
+    mix-blend-mode: normal;
+    animation: none;
   }
 }
 
@@ -408,7 +463,7 @@ h3,
   font-size: clamp(9px, 5.1cqw, 16px);
   line-height: 1.38;
   color: var(--color-ink);
-  text-shadow: 0 0 8px rgb(255 255 255 / 0.9);
+  text-shadow: 0 0 8px rgb(255 255 255 / 0.8);
   white-space: normal;
 }
 
